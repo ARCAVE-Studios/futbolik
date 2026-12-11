@@ -8,6 +8,7 @@ import { PlayScreen, type Phase } from './components/PlayScreen';
 import { EndScreen } from './components/EndScreen';
 import { Admin } from './components/Admin';
 import { Scoreboard, ConfirmDialog, SoundToggle } from './components/common';
+import { AccountButton } from './components/Account';
 import { installTapSounds, sfx } from './lib/fx';
 import { DailyScreen, ShareCard } from './components/Daily';
 import { HigherLower } from './components/HigherLower';
@@ -121,6 +122,7 @@ export default function App() {
           <span>Yakın Olan Kazanır</span>
         </button>
         <nav>
+          <AccountButton />
           <SoundToggle />
           {playing ? <button className="btn ghost sm" onClick={() => setQuitOpen(true)}>Oyundan çık</button>
             : <>

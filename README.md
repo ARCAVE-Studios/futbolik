@@ -28,3 +28,17 @@ npm run icons           # tools/pwa/icon.svg → public/icons/*.png (Playwright 
 - `vercel.json`: `sw.js` ve manifest için `no-cache`, `/assets/` için uzun süreli önbellek başlıkları.
 
 Oyuncu veri tabanını üreten betikler `tools/players/` altında (bkz. `tools/players/README.md`).
+
+## Giriş ve çevrimiçi liderlik tabloları (Supabase)
+
+Yalnızca web (Vercel) sürümünde. Tek HTML'lik artifact sürümü claude.ai'ın `db` tablolarını kullanmaya devam eder; claude.ai artifact sayfaları başka sunuculara istek atamadığı için orada Supabase çalışamaz.
+
+- `src/lib/supabase.ts`: istemci (URL ve anon anahtar herkese açık değerlerdir; veriyi RLS kuralları korur).
+- `src/contexts/AuthContext.tsx`: Google ile giriş/çıkış, `src/components/Account.tsx`: üst çubuktaki hesap düğmesi.
+- `src/lib/supabaseBoard.ts`: Hangisi Daha Fazla? (`hl_leaderboard`, seri) ve Gizemli Futbolcu (`mystery_leaderboard`, puan) tabloları. İlk 20 + kullanıcının kendi sırası.
+- Giriş yapmayanlar her şeyi eskisi gibi oynar; skorları bu cihazda saklanır, çevrimiçi tabloları görüntüleyebilirler.
+
+Kurulum (bir kez):
+1. Supabase → SQL Editor: `supabase/migrations/001_auth_leaderboards.sql` dosyasını çalıştır.
+2. Authentication → Sign In / Providers → Google'ı aç (Google Cloud'daki OAuth istemcisinin yönlendirme adresi: `https://mcvqjpskxwnfbbncfomv.supabase.co/auth/v1/callback`).
+3. Authentication → URL Configuration: Site URL ve Redirect URLs'e sitenin adresini (ör. Vercel alan adı) ve yerelde denemek için `http://localhost:5173` ekle.

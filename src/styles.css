@@ -872,3 +872,15 @@ table.sk-lb{width:100%;border-collapse:separate;border-spacing:0 6px;font-varian
 .install-x:hover{background:var(--bg2);color:var(--ink)}
 @keyframes install-in{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
 @media (prefers-reduced-motion:reduce){.install-banner{animation:none}}
+
+/* ------------------------------ Hesap (Supabase girişi) ------------------------------ */
+.acct{position:relative;flex:0 0 auto}
+.acct-btn{display:inline-flex;align-items:center;gap:8px;padding-left:6px}
+.acct-av{width:24px;height:24px;border-radius:50%;object-fit:cover;flex:0 0 auto;background:#fff}
+.acct-ini{display:inline-grid;place-items:center;background:var(--p1);color:#fff;font-size:11px;font-weight:700}
+.acct-name{max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acct-in{border-color:var(--p1);color:var(--p1);font-weight:600}
+.acct-menu{position:fixed;z-index:50;max-width:calc(100vw - 16px);padding:12px;border-radius:12px;background:#fff;border:1px solid #d6e4ee;box-shadow:0 10px 30px rgba(20,60,90,.14);display:grid;gap:8px}
+.acct-menu p{margin:0}
+.acct-full{font-weight:700;overflow-wrap:anywhere}
+.lb-signin{display:flex;flex-wrap:wrap;align-items:center;gap:10px}

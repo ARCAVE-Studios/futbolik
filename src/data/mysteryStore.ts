@@ -66,7 +66,11 @@ export function clearMysteryHistory(): MysteryStore { return save({ ...loadMyste
 
 export interface DayBest { best: number; at: string; games: number }
 /** Bir oyuncunun özet satırı (yerel: oyunlardan türetilir; çevrimiçi: sunucudaki belge). */
-export interface MysteryProfile { key: string; name: string; best: number; bestAt: string; games: number; days: Record<string, DayBest> }
+export interface MysteryProfile {
+  key: string; name: string; best: number; bestAt: string; games: number; days: Record<string, DayBest>;
+  /** Sunucunun hesapladığı sıralar (Supabase). */
+  ranks?: Partial<Record<BoardFilter, number>>;
+}
 
 export function applyScore(p: MysteryProfile, score: number, at: string, day: string, keepDays = 60): MysteryProfile {
   const days = { ...p.days };
@@ -91,20 +95,21 @@ export interface MBoardRow { key: string; name: string; score: number; games: nu
 
 /** En yüksek toplam puana göre sıralama; eşit puanlar aynı sırayı alır, gösterimde önce yapan üstte. */
 export function buildMysteryBoard(players: MysteryProfile[], filter: BoardFilter, today: string = istanbulDateKey()): MBoardRow[] {
-  const rows: Omit<MBoardRow, 'rank'>[] = [];
+  const rows: (Omit<MBoardRow, 'rank'> & { srv?: number })[] = [];
   for (const p of players) {
-    if (filter === 'all') { if (p.games > 0) rows.push({ key: p.key, name: p.name, score: p.best, games: p.games, at: p.bestAt }); continue; }
+    const srv = p.ranks?.[filter];
+    if (filter === 'all') { if (p.games > 0) rows.push({ key: p.key, name: p.name, score: p.best, games: p.games, at: p.bestAt, srv }); continue; }
     const from = filter === 'day' ? today : weekStart(today);
-    let best: Omit<MBoardRow, 'rank'> | null = null;
+    let best: (Omit<MBoardRow, 'rank'> & { srv?: number }) | null = null;
     for (const [k, d] of Object.entries(p.days || {})) {
       if (k < from || k > today) continue;
-      if (!best) best = { key: p.key, name: p.name, score: d.best, games: d.games, at: d.at };
+      if (!best) best = { key: p.key, name: p.name, score: d.best, games: d.games, at: d.at, srv };
       else { if (d.best > best.score || (d.best === best.score && d.at < best.at)) { best.score = d.best; best.at = d.at; } best.games += d.games; }
     }
     if (best) rows.push(best);
   }
   rows.sort((a, b) => b.score - a.score || a.at.localeCompare(b.at) || a.name.localeCompare(b.name, 'tr'));
-  return rows.map((r) => ({ ...r, rank: 1 + rows.filter((x) => x.score > r.score).length }));
+  return rows.map(({ srv, ...r }) => ({ ...r, rank: srv ?? 1 + rows.filter((x) => x.score > r.score).length }));
 }
 
 export { playerKey, cleanName };

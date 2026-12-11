@@ -1,9 +1,10 @@
 /**
- * Gizemli Futbolcu çevrimiçi liderlik tablosu: artifact'ın sunucu veritabanı (`db`), koleksiyon gf_lb.
+ * Gizemli Futbolcu çevrimiçi liderlik tablosu. Web derlemesinde Supabase (src/lib/supabaseBoard.ts),
+ * artifact derlemesinde artifact'ın sunucu veritabanı (`db`), koleksiyon gf_lb.
  * Her Claude hesabı tek satır (gf_lb/<hesap id>); herkes okur, yalnızca sahibi kendi satırını yazar.
  * Sahte veya örnek veri yazılmaz. db yoksa yalnızca yerel tablo kullanılır.
  */
-import type { OnlineConn } from './onlineBoard';
+import { connectArtifactDb, type ArtifactConn, type OnlineConn } from './onlineBoard';
 import { applyScore, type MysteryProfile } from '../data/mysteryStore';
 import { MAX_SCORE } from './mystery';
 
@@ -28,26 +29,34 @@ export function parseMysteryRow(id: string, d: Record<string, unknown> | undefin
   return { key: id, name, best: num(d.best), bestAt: str(d.bestAt), games: cnt(d.games), days };
 }
 
-interface Snap { id: string; exists: boolean; data(): Record<string, unknown> | undefined; metadata: { fromCache: boolean } }
-interface QSnap { docs: Snap[] }
-
-export function subscribeMysteryBoard(conn: OnlineConn, onRows: (rows: MysteryProfile[], confirmed: boolean) => void, onError: () => void): () => void {
-  const coll = (conn.db as unknown as { collection(p: string): { onSnapshot(n: (s: QSnap) => void, e?: (err: unknown) => void): () => void } }).collection(COLL);
-  return coll.onSnapshot(
-    (s) => onRows(s.docs.map((x) => parseMysteryRow(x.id, x.data())).filter((x): x is MysteryProfile => !!x), s.docs.every((x) => !x.metadata.fromCache)),
-    () => onError(),
-  );
+export function artifactMysteryBoard(a: ArtifactConn): OnlineConn<MysteryProfile> {
+  return {
+    kind: 'artifact', uid: a.uid, canWrite: a.canWrite,
+    subscribe: (onRows, onError) => a.db.collection(COLL).onSnapshot(
+      (s) => onRows(s.docs.map((x) => parseMysteryRow(x.id, x.data())).filter((x): x is MysteryProfile => !!x), s.docs.every((x) => !x.metadata.fromCache)),
+      () => onError(),
+    ),
+    async submit(name, score, at, day) {
+      try {
+        const ref = a.db.doc(`${COLL}/${a.uid}`);
+        const snap = await ref.get();
+        const prev = (snap.exists && parseMysteryRow(a.uid, snap.data())) || { key: a.uid, name, best: 0, bestAt: '', games: 0, days: {} };
+        const next = applyScore({ ...prev, name }, score, at, day, 14);
+        await ref.set({ v: 1, name, best: next.best, bestAt: next.bestAt, games: next.games, days: next.days });
+        return 'ok';
+      } catch (e) {
+        return (e as { code?: string })?.code === 'invalid_argument' ? 'denied' : 'error';
+      }
+    },
+  };
 }
 
-export async function submitMystery(conn: OnlineConn, name: string, score: number, at: string, day: string): Promise<'ok' | 'denied' | 'error'> {
-  try {
-    const ref = conn.db.doc(`${COLL}/${conn.uid}`);
-    const snap = await ref.get();
-    const prev = (snap.exists && parseMysteryRow(conn.uid, snap.data())) || { key: conn.uid, name, best: 0, bestAt: '', games: 0, days: {} };
-    const next = applyScore({ ...prev, name }, score, at, day, 14);
-    await ref.set({ v: 1, name, best: next.best, bestAt: next.bestAt, games: next.games, days: next.days });
-    return 'ok';
-  } catch (e) {
-    return (e as { code?: string })?.code === 'invalid_argument' ? 'denied' : 'error';
+/** Bu derlemenin Gizemli Futbolcu tablosunu açar (bkz. openHLBoard). */
+export async function openMysteryBoard(uid: string | null): Promise<OnlineConn<MysteryProfile> | null> {
+  if (__SUPABASE__) {
+    const { supabaseBoard } = await import('./supabaseBoard');
+    return supabaseBoard('mystery', uid);
   }
+  const a = await connectArtifactDb();
+  return a ? artifactMysteryBoard(a) : null;
 }
