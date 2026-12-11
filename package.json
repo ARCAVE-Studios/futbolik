@@ -6,8 +6,10 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -p . && vite build",
+    "build:artifact": "tsc -p . && vite build --mode artifact",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "icons": "node tools/pwa/render-icons.cjs"
   },
   "keywords": [],
   "author": "",
