@@ -1,0 +1,1094 @@
+[
+ {
+  "q": "Q8682",
+  "en": "Real Madrid CF",
+  "tr": "Real Madrid",
+  "country": "ESP"
+ },
+ {
+  "q": "Q7156",
+  "en": "FC Barcelona",
+  "tr": "Barcelona",
+  "country": "ESP"
+ },
+ {
+  "q": "Q8701",
+  "en": "Atlético Madrid",
+  "tr": "Atlético Madrid",
+  "country": "ESP"
+ },
+ {
+  "q": "Q10329",
+  "en": "Sevilla FC",
+  "tr": "Sevilla",
+  "country": "ESP"
+ },
+ {
+  "q": "Q10333",
+  "en": "Valencia CF",
+  "tr": "Valencia",
+  "country": "ESP"
+ },
+ {
+  "q": "Q12297",
+  "en": "Villarreal CF",
+  "tr": "Villarreal",
+  "country": "ESP"
+ },
+ {
+  "q": "Q8687",
+  "en": "Athletic Bilbao",
+  "tr": "Athletic Bilbao",
+  "country": "ESP"
+ },
+ {
+  "q": "Q10315",
+  "en": "Real Sociedad",
+  "tr": "Real Sociedad",
+  "country": "ESP"
+ },
+ {
+  "q": "Q8723",
+  "en": "Real Betis",
+  "tr": "Real Betis",
+  "country": "ESP"
+ },
+ {
+  "q": "Q8760",
+  "en": "Deportivo de La Coruña",
+  "tr": "Deportivo La Coruña",
+  "country": "ESP"
+ },
+ {
+  "q": "Q18656",
+  "en": "Manchester United F.C.",
+  "tr": "Manchester United",
+  "country": "ENG"
+ },
+ {
+  "q": "Q50602",
+  "en": "Manchester City F.C.",
+  "tr": "Manchester City",
+  "country": "ENG"
+ },
+ {
+  "q": "Q1130849",
+  "en": "Liverpool F.C.",
+  "tr": "Liverpool",
+  "country": "ENG"
+ },
+ {
+  "q": "Q9617",
+  "en": "Arsenal F.C.",
+  "tr": "Arsenal",
+  "country": "ENG"
+ },
+ {
+  "q": "Q9616",
+  "en": "Chelsea F.C.",
+  "tr": "Chelsea",
+  "country": "ENG"
+ },
+ {
+  "q": "Q18741",
+  "en": "Tottenham Hotspur F.C.",
+  "tr": "Tottenham",
+  "country": "ENG"
+ },
+ {
+  "q": "Q5794",
+  "en": "Everton F.C.",
+  "tr": "Everton",
+  "country": "ENG"
+ },
+ {
+  "q": "Q18716",
+  "en": "Newcastle United F.C.",
+  "tr": "Newcastle United",
+  "country": "ENG"
+ },
+ {
+  "q": "Q18711",
+  "en": "Aston Villa F.C.",
+  "tr": "Aston Villa",
+  "country": "ENG"
+ },
+ {
+  "q": "Q18747",
+  "en": "West Ham United F.C.",
+  "tr": "West Ham",
+  "country": "ENG"
+ },
+ {
+  "q": "Q1128631",
+  "en": "Leeds United F.C.",
+  "tr": "Leeds United",
+  "country": "ENG"
+ },
+ {
+  "q": "Q19481",
+  "en": "Leicester City F.C.",
+  "tr": "Leicester City",
+  "country": "ENG"
+ },
+ {
+  "q": "Q19490",
+  "en": "Nottingham Forest F.C.",
+  "tr": "Nottingham Forest",
+  "country": "ENG"
+ },
+ {
+  "q": "Q19446",
+  "en": "Blackburn Rovers F.C.",
+  "tr": "Blackburn Rovers",
+  "country": "ENG"
+ },
+ {
+  "q": "Q15789",
+  "en": "FC Bayern Munich",
+  "tr": "Bayern Münih",
+  "country": "GER"
+ },
+ {
+  "q": "Q41420",
+  "en": "Borussia Dortmund",
+  "tr": "Borussia Dortmund",
+  "country": "GER"
+ },
+ {
+  "q": "Q104761",
+  "en": "Bayer 04 Leverkusen",
+  "tr": "Bayer Leverkusen",
+  "country": "GER"
+ },
+ {
+  "q": "Q702455",
+  "en": "RB Leipzig",
+  "tr": "RB Leipzig",
+  "country": "GER"
+ },
+ {
+  "q": "Q32494",
+  "en": "FC Schalke 04",
+  "tr": "Schalke 04",
+  "country": "GER"
+ },
+ {
+  "q": "Q4512",
+  "en": "VfB Stuttgart",
+  "tr": "Stuttgart",
+  "country": "GER"
+ },
+ {
+  "q": "Q51974",
+  "en": "Hamburger SV",
+  "tr": "Hamburg",
+  "country": "GER"
+ },
+ {
+  "q": "Q51976",
+  "en": "SV Werder Bremen",
+  "tr": "Werder Bremen",
+  "country": "GER"
+ },
+ {
+  "q": "Q101959",
+  "en": "Borussia Mönchengladbach",
+  "tr": "Mönchengladbach",
+  "country": "GER"
+ },
+ {
+  "q": "Q38245",
+  "en": "Eintracht Frankfurt",
+  "tr": "Eintracht Frankfurt",
+  "country": "GER"
+ },
+ {
+  "q": "Q101859",
+  "en": "VfL Wolfsburg",
+  "tr": "Wolfsburg",
+  "country": "GER"
+ },
+ {
+  "q": "Q1422",
+  "en": "Juventus FC",
+  "tr": "Juventus",
+  "country": "ITA"
+ },
+ {
+  "q": "Q1543",
+  "en": "AC Milan",
+  "tr": "Milan",
+  "country": "ITA"
+ },
+ {
+  "q": "Q631",
+  "en": "Inter Milan",
+  "tr": "Inter",
+  "country": "ITA"
+ },
+ {
+  "q": "Q2641",
+  "en": "SSC Napoli",
+  "tr": "Napoli",
+  "country": "ITA"
+ },
+ {
+  "q": "Q2739",
+  "en": "AS Roma",
+  "tr": "Roma",
+  "country": "ITA"
+ },
+ {
+  "q": "Q2609",
+  "en": "SS Lazio",
+  "tr": "Lazio",
+  "country": "ITA"
+ },
+ {
+  "q": "Q2052",
+  "en": "ACF Fiorentina",
+  "tr": "Fiorentina",
+  "country": "ITA"
+ },
+ {
+  "q": "Q1886",
+  "en": "Atalanta BC",
+  "tr": "Atalanta",
+  "country": "ITA"
+ },
+ {
+  "q": "Q2693",
+  "en": "Parma Calcio 1913",
+  "tr": "Parma",
+  "country": "ITA"
+ },
+ {
+  "q": "Q2768",
+  "en": "Torino FC",
+  "tr": "Torino",
+  "country": "ITA"
+ },
+ {
+  "q": "Q1457",
+  "en": "UC Sampdoria",
+  "tr": "Sampdoria",
+  "country": "ITA"
+ },
+ {
+  "q": "Q483020",
+  "en": "Paris Saint-Germain FC",
+  "tr": "Paris Saint-Germain",
+  "country": "FRA"
+ },
+ {
+  "q": "Q132885",
+  "en": "Olympique de Marseille",
+  "tr": "Marsilya",
+  "country": "FRA"
+ },
+ {
+  "q": "Q704",
+  "en": "Olympique Lyonnais",
+  "tr": "Lyon",
+  "country": "FRA"
+ },
+ {
+  "q": "Q180305",
+  "en": "AS Monaco FC",
+  "tr": "Monaco",
+  "country": "FRA"
+ },
+ {
+  "q": "Q19516",
+  "en": "Lille OSC",
+  "tr": "Lille",
+  "country": "FRA"
+ },
+ {
+  "q": "Q172476",
+  "en": "FC Girondins de Bordeaux",
+  "tr": "Bordeaux",
+  "country": "FRA"
+ },
+ {
+  "q": "Q81888",
+  "en": "AFC Ajax",
+  "tr": "Ajax",
+  "country": "NED"
+ },
+ {
+  "q": "Q11938",
+  "en": "PSV Eindhoven",
+  "tr": "PSV",
+  "country": "NED"
+ },
+ {
+  "q": "Q134241",
+  "en": "Feyenoord",
+  "tr": "Feyenoord",
+  "country": "NED"
+ },
+ {
+  "q": "Q131499",
+  "en": "S.L. Benfica",
+  "tr": "Benfica",
+  "country": "POR"
+ },
+ {
+  "q": "Q128446",
+  "en": "FC Porto",
+  "tr": "Porto",
+  "country": "POR"
+ },
+ {
+  "q": "Q75729",
+  "en": "Sporting CP",
+  "tr": "Sporting CP",
+  "country": "POR"
+ },
+ {
+  "q": "Q495299",
+  "alt": [
+   "Q43134"
+  ],
+  "en": "Galatasaray S.K. (football)",
+  "tr": "Galatasaray",
+  "country": "TUR"
+ },
+ {
+  "q": "Q6601875",
+  "alt": [
+   "Q19648"
+  ],
+  "en": "Fenerbahçe S.K. (football)",
+  "tr": "Fenerbahçe",
+  "country": "TUR"
+ },
+ {
+  "q": "Q172567",
+  "en": "Beşiktaş J.K. (football)",
+  "tr": "Beşiktaş",
+  "country": "TUR"
+ },
+ {
+  "q": "Q192641",
+  "en": "Trabzonspor",
+  "tr": "Trabzonspor",
+  "country": "TUR"
+ },
+ {
+  "q": "Q857938",
+  "en": "İstanbul Başakşehir F.K.",
+  "tr": "Başakşehir",
+  "country": "TUR"
+ },
+ {
+  "q": "Q19593",
+  "en": "Celtic F.C.",
+  "tr": "Celtic",
+  "country": "SCO"
+ },
+ {
+  "q": "Q19597",
+  "en": "Rangers F.C.",
+  "tr": "Rangers",
+  "country": "SCO"
+ },
+ {
+  "q": "Q190916",
+  "en": "Club Brugge KV",
+  "tr": "Club Brugge",
+  "country": "BEL"
+ },
+ {
+  "q": "Q187528",
+  "en": "R.S.C. Anderlecht",
+  "tr": "Anderlecht",
+  "country": "BEL"
+ },
+ {
+  "q": "Q994811",
+  "en": "FC Red Bull Salzburg",
+  "tr": "Salzburg",
+  "country": "AUT"
+ },
+ {
+  "q": "Q172969",
+  "en": "FC Shakhtar Donetsk",
+  "tr": "Şahtar Donetsk",
+  "country": "UKR"
+ },
+ {
+  "q": "Q179075",
+  "en": "FC Dynamo Kyiv",
+  "tr": "Dinamo Kiev",
+  "country": "UKR"
+ },
+ {
+  "q": "Q173009",
+  "en": "Red Star Belgrade",
+  "tr": "Kızılyıldız",
+  "country": "SRB"
+ },
+ {
+  "q": "Q19628",
+  "en": "Olympiacos F.C.",
+  "tr": "Olympiakos",
+  "country": "GRE"
+ },
+ {
+  "q": "Q4122219",
+  "en": "Panathinaikos F.C.",
+  "tr": "Panathinaikos",
+  "country": "GRE"
+ },
+ {
+  "q": "Q29108",
+  "en": "FC Zenit Saint Petersburg",
+  "tr": "Zenit",
+  "country": "RUS"
+ },
+ {
+  "q": "Q29112",
+  "en": "FC Spartak Moscow",
+  "tr": "Spartak Moskova",
+  "country": "RUS"
+ },
+ {
+  "q": "Q170703",
+  "en": "Boca Juniors",
+  "tr": "Boca Juniors",
+  "country": "ARG"
+ },
+ {
+  "q": "Q15799",
+  "en": "Club Atlético River Plate",
+  "tr": "River Plate",
+  "country": "ARG"
+ },
+ {
+  "q": "Q80955",
+  "en": "Santos FC",
+  "tr": "Santos",
+  "country": "BRA"
+ },
+ {
+  "q": "Q17479",
+  "en": "CR Flamengo",
+  "tr": "Flamengo",
+  "country": "BRA"
+ },
+ {
+  "q": "Q38568",
+  "en": "São Paulo FC",
+  "tr": "São Paulo",
+  "country": "BRA"
+ },
+ {
+  "q": "Q80964",
+  "en": "Sociedade Esportiva Palmeiras",
+  "tr": "Palmeiras",
+  "country": "BRA"
+ },
+ {
+  "q": "Q35933",
+  "en": "Sport Club Corinthians Paulista",
+  "tr": "Corinthians",
+  "country": "BRA"
+ },
+ {
+  "q": "Q73965",
+  "en": "Al Hilal SFC",
+  "tr": "Al Hilal",
+  "country": "KSA"
+ },
+ {
+  "q": "Q482764",
+  "en": "Al-Nassr FC",
+  "tr": "Al Nassr",
+  "country": "KSA"
+ },
+ {
+  "q": "Q309480",
+  "en": "Al-Ittihad Club (Jeddah)",
+  "tr": "Al Ittihad",
+  "country": "KSA"
+ },
+ {
+  "q": "Q16844931",
+  "en": "Inter Miami CF",
+  "tr": "Inter Miami",
+  "country": "USA"
+ },
+ {
+  "q": "Q204357",
+  "en": "LA Galaxy",
+  "tr": "LA Galaxy",
+  "country": "USA"
+ },
+ {
+  "q": "Q19568",
+  "en": "AFC Bournemouth",
+  "tr": "Bournemouth",
+  "country": "ENG"
+ },
+ {
+  "q": "Q19571",
+  "en": "Brentford F.C.",
+  "tr": "Brentford",
+  "country": "ENG"
+ },
+ {
+  "q": "Q19453",
+  "en": "Brighton & Hove Albion F.C.",
+  "tr": "Brighton",
+  "country": "ENG"
+ },
+ {
+  "q": "Q19580",
+  "en": "Coventry City F.C.",
+  "tr": "Coventry City",
+  "country": "ENG"
+ },
+ {
+  "q": "Q19467",
+  "en": "Crystal Palace F.C.",
+  "tr": "Crystal Palace",
+  "country": "ENG"
+ },
+ {
+  "q": "Q18708",
+  "en": "Fulham F.C.",
+  "tr": "Fulham",
+  "country": "ENG"
+ },
+ {
+  "q": "Q19477",
+  "en": "Hull City A.F.C.",
+  "tr": "Hull City",
+  "country": "ENG"
+ },
+ {
+  "q": "Q9653",
+  "en": "Ipswich Town F.C.",
+  "tr": "Ipswich Town",
+  "country": "ENG"
+ },
+ {
+  "q": "Q18739",
+  "en": "Sunderland A.F.C.",
+  "tr": "Sunderland",
+  "country": "ENG"
+ },
+ {
+  "q": "Q15755",
+  "en": "FC Augsburg",
+  "tr": "Augsburg",
+  "country": "GER"
+ },
+ {
+  "q": "Q141971",
+  "en": "1. FC Union Berlin",
+  "tr": "Union Berlin",
+  "country": "GER"
+ },
+ {
+  "q": "Q692691",
+  "en": "SV Elversberg",
+  "tr": "Elversberg",
+  "country": "GER"
+ },
+ {
+  "q": "Q106394",
+  "en": "SC Freiburg",
+  "tr": "Freiburg",
+  "country": "GER"
+ },
+ {
+  "q": "Q22707",
+  "en": "TSG Hoffenheim",
+  "tr": "Hoffenheim",
+  "country": "GER"
+ },
+ {
+  "q": "Q104770",
+  "en": "1. FC Köln",
+  "tr": "Köln",
+  "country": "GER"
+ },
+ {
+  "q": "Q105254",
+  "en": "1. FSV Mainz 05",
+  "tr": "Mainz 05",
+  "country": "GER"
+ },
+ {
+  "q": "Q160532",
+  "en": "SC Paderborn 07",
+  "tr": "Paderborn",
+  "country": "GER"
+ },
+ {
+  "q": "Q1636019",
+  "en": "Alanyaspor",
+  "tr": "Alanyaspor",
+  "country": "TUR"
+ },
+ {
+  "q": "Q1231804",
+  "en": "Amedspor",
+  "tr": "Amedspor",
+  "country": "TUR"
+ },
+ {
+  "q": "Q19613395",
+  "en": "Çorum FK",
+  "tr": "Çorum FK",
+  "country": "TUR"
+ },
+ {
+  "q": "Q2426819",
+  "en": "Erzurumspor F.K.",
+  "tr": "Erzurumspor",
+  "country": "TUR"
+ },
+ {
+  "q": "Q118919",
+  "en": "Eyüpspor",
+  "tr": "Eyüpspor",
+  "country": "TUR"
+ },
+ {
+  "q": "Q824850",
+  "en": "Gaziantep F.K.",
+  "tr": "Gaziantep FK",
+  "country": "TUR"
+ },
+ {
+  "q": "Q641373",
+  "en": "Gençlerbirliği S.K.",
+  "tr": "Gençlerbirliği",
+  "country": "TUR"
+ },
+ {
+  "q": "Q1423118",
+  "en": "Göztepe S.K.",
+  "tr": "Göztepe",
+  "country": "TUR"
+ },
+ {
+  "q": "Q138230",
+  "en": "Kasımpaşa S.K.",
+  "tr": "Kasımpaşa",
+  "country": "TUR"
+ },
+ {
+  "q": "Q513237",
+  "en": "Kocaelispor",
+  "tr": "Kocaelispor",
+  "country": "TUR"
+ },
+ {
+  "q": "Q513840",
+  "en": "Konyaspor",
+  "tr": "Konyaspor",
+  "country": "TUR"
+ },
+ {
+  "q": "Q272712",
+  "en": "Çaykur Rizespor",
+  "tr": "Rizespor",
+  "country": "TUR"
+ },
+ {
+  "q": "Q430107",
+  "en": "Samsunspor",
+  "tr": "Samsunspor",
+  "country": "TUR"
+ },
+ {
+  "q": "Q1893",
+  "en": "Bologna FC 1909",
+  "tr": "Bologna",
+  "country": "ITA"
+ },
+ {
+  "q": "Q1900",
+  "en": "Cagliari Calcio",
+  "tr": "Cagliari",
+  "country": "ITA"
+ },
+ {
+  "q": "Q1120838",
+  "en": "Como 1907",
+  "tr": "Como",
+  "country": "ITA"
+ },
+ {
+  "q": "Q845043",
+  "en": "Frosinone Calcio",
+  "tr": "Frosinone",
+  "country": "ITA"
+ },
+ {
+  "q": "Q2074",
+  "en": "Genoa CFC",
+  "tr": "Genoa",
+  "country": "ITA"
+ },
+ {
+  "q": "Q13391",
+  "en": "US Lecce",
+  "tr": "Lecce",
+  "country": "ITA"
+ },
+ {
+  "q": "Q289482",
+  "en": "AC Monza",
+  "tr": "Monza",
+  "country": "ITA"
+ },
+ {
+  "q": "Q8603",
+  "en": "US Sassuolo Calcio",
+  "tr": "Sassuolo",
+  "country": "ITA"
+ },
+ {
+  "q": "Q2798",
+  "en": "Udinese Calcio",
+  "tr": "Udinese",
+  "country": "ITA"
+ },
+ {
+  "q": "Q501245",
+  "en": "Venezia FC",
+  "tr": "Venezia",
+  "country": "ITA"
+ },
+ {
+  "q": "Q845137",
+  "en": "Angers SCO",
+  "tr": "Angers",
+  "country": "FRA"
+ },
+ {
+  "q": "Q182876",
+  "en": "AJ Auxerre",
+  "tr": "Auxerre",
+  "country": "FRA"
+ },
+ {
+  "q": "Q218372",
+  "en": "Stade Brestois 29",
+  "tr": "Brest",
+  "country": "FRA"
+ },
+ {
+  "q": "Q328658",
+  "en": "Le Havre AC",
+  "tr": "Le Havre",
+  "country": "FRA"
+ },
+ {
+  "q": "Q210864",
+  "en": "Le Mans FC",
+  "tr": "Le Mans",
+  "country": "FRA"
+ },
+ {
+  "q": "Q191843",
+  "en": "RC Lens",
+  "tr": "Lens",
+  "country": "FRA"
+ },
+ {
+  "q": "Q48911",
+  "en": "FC Lorient",
+  "tr": "Lorient",
+  "country": "FRA"
+ },
+ {
+  "q": "Q185163",
+  "en": "OGC Nice",
+  "tr": "Nice",
+  "country": "FRA"
+ },
+ {
+  "q": "Q1051013",
+  "en": "Paris FC",
+  "tr": "Paris FC",
+  "country": "FRA"
+ },
+ {
+  "q": "Q19509",
+  "en": "Stade Rennais FC",
+  "tr": "Rennes",
+  "country": "FRA"
+ },
+ {
+  "q": "Q126334",
+  "en": "RC Strasbourg Alsace",
+  "tr": "Strasbourg",
+  "country": "FRA"
+ },
+ {
+  "q": "Q19518",
+  "en": "Toulouse FC",
+  "tr": "Toulouse",
+  "country": "FRA"
+ },
+ {
+  "q": "Q501693",
+  "en": "ES Troyes AC",
+  "tr": "Troyes",
+  "country": "FRA"
+ },
+ {
+  "q": "Q223620",
+  "en": "Deportivo Alavés",
+  "tr": "Alavés",
+  "country": "ESP"
+ },
+ {
+  "q": "Q8749",
+  "en": "RC Celta de Vigo",
+  "tr": "Celta Vigo",
+  "country": "ESP"
+ },
+ {
+  "q": "Q10512",
+  "en": "Elche CF",
+  "tr": "Elche",
+  "country": "ESP"
+ },
+ {
+  "q": "Q8780",
+  "en": "RCD Espanyol",
+  "tr": "Espanyol",
+  "country": "ESP"
+ },
+ {
+  "q": "Q8806",
+  "en": "Getafe CF",
+  "tr": "Getafe",
+  "country": "ESP"
+ },
+ {
+  "q": "Q8823",
+  "en": "Levante UD",
+  "tr": "Levante",
+  "country": "ESP"
+ },
+ {
+  "q": "Q8857",
+  "en": "Málaga CF",
+  "tr": "Málaga",
+  "country": "ESP"
+ },
+ {
+  "q": "Q10286",
+  "en": "CA Osasuna",
+  "tr": "Osasuna",
+  "country": "ESP"
+ },
+ {
+  "q": "Q12236",
+  "en": "Racing de Santander",
+  "tr": "Racing Santander",
+  "country": "ESP"
+ },
+ {
+  "q": "Q10300",
+  "en": "Rayo Vallecano",
+  "tr": "Rayo Vallecano",
+  "country": "ESP"
+ },
+ {
+  "q": "Q24904",
+  "en": "ADO Den Haag",
+  "tr": "ADO Den Haag",
+  "country": "NED"
+ },
+ {
+  "q": "Q191264",
+  "en": "AZ Alkmaar",
+  "tr": "AZ Alkmaar",
+  "country": "NED"
+ },
+ {
+  "q": "Q875120",
+  "en": "SC Cambuur",
+  "tr": "Cambuur",
+  "country": "NED"
+ },
+ {
+  "q": "Q370712",
+  "en": "Excelsior Rotterdam",
+  "tr": "Excelsior",
+  "country": "NED"
+ },
+ {
+  "q": "Q854167",
+  "en": "Fortuna Sittard",
+  "tr": "Fortuna Sittard",
+  "country": "NED"
+ },
+ {
+  "q": "Q749589",
+  "en": "Go Ahead Eagles",
+  "tr": "Go Ahead Eagles",
+  "country": "NED"
+ },
+ {
+  "q": "Q24711",
+  "en": "FC Groningen",
+  "tr": "Groningen",
+  "country": "NED"
+ },
+ {
+  "q": "Q200321",
+  "en": "SC Heerenveen",
+  "tr": "Heerenveen",
+  "country": "NED"
+ },
+ {
+  "q": "Q318348",
+  "en": "NEC Nijmegen",
+  "tr": "NEC Nijmegen",
+  "country": "NED"
+ },
+ {
+  "q": "Q269151",
+  "en": "PEC Zwolle",
+  "tr": "PEC Zwolle",
+  "country": "NED"
+ },
+ {
+  "q": "Q209895",
+  "en": "Sparta Rotterdam",
+  "tr": "Sparta Rotterdam",
+  "country": "NED"
+ },
+ {
+  "q": "Q1071713",
+  "en": "SC Telstar",
+  "tr": "Telstar",
+  "country": "NED"
+ },
+ {
+  "q": "Q19603",
+  "en": "FC Twente",
+  "tr": "Twente",
+  "country": "NED"
+ },
+ {
+  "q": "Q24680",
+  "en": "FC Utrecht",
+  "tr": "Utrecht",
+  "country": "NED"
+ },
+ {
+  "q": "Q332664",
+  "en": "Willem II (football club)",
+  "tr": "Willem II",
+  "country": "NED"
+ },
+ {
+  "q": "Q732002",
+  "en": "Royal Antwerp FC",
+  "tr": "Antwerp",
+  "country": "BEL"
+ },
+ {
+  "q": "Q509170",
+  "en": "SK Beveren",
+  "tr": "Beveren",
+  "country": "BEL"
+ },
+ {
+  "q": "Q364698",
+  "en": "Cercle Brugge KSV",
+  "tr": "Cercle Brugge",
+  "country": "BEL"
+ },
+ {
+  "q": "Q19585",
+  "en": "R. Charleroi SC",
+  "tr": "Charleroi",
+  "country": "BEL"
+ },
+ {
+  "q": "Q216032",
+  "en": "KRC Genk",
+  "tr": "Genk",
+  "country": "BEL"
+ },
+ {
+  "q": "Q18232",
+  "en": "KAA Gent",
+  "tr": "Gent",
+  "country": "BEL"
+ },
+ {
+  "q": "Q618620",
+  "en": "KV Kortrijk",
+  "tr": "Kortrijk",
+  "country": "BEL"
+ },
+ {
+  "q": "Q536651",
+  "en": "RAAL La Louvière",
+  "tr": "La Louvière",
+  "country": "BEL"
+ },
+ {
+  "q": "Q1668203",
+  "en": "Lommel SK",
+  "tr": "Lommel SK",
+  "country": "BEL"
+ },
+ {
+  "q": "Q113000",
+  "en": "KV Mechelen",
+  "tr": "Mechelen",
+  "country": "BEL"
+ },
+ {
+  "q": "Q916199",
+  "en": "Oud-Heverlee Leuven",
+  "tr": "OH Leuven",
+  "country": "BEL"
+ },
+ {
+  "q": "Q138248",
+  "en": "Sint-Truidense VV",
+  "tr": "Sint-Truiden",
+  "country": "BEL"
+ },
+ {
+  "q": "Q190561",
+  "en": "Standard Liège",
+  "tr": "Standard Liège",
+  "country": "BEL"
+ },
+ {
+  "q": "Q196160",
+  "en": "Royale Union Saint-Gilloise",
+  "tr": "Union Saint-Gilloise",
+  "country": "BEL"
+ },
+ {
+  "q": "Q849544",
+  "en": "KVC Westerlo",
+  "tr": "Westerlo",
+  "country": "BEL"
+ },
+ {
+  "q": "Q376635",
+  "en": "SV Zulte Waregem",
+  "tr": "Zulte Waregem",
+  "country": "BEL"
+ }
+]
