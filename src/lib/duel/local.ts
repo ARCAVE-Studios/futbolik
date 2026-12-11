@@ -1,0 +1,44 @@
+/**
+ * Düello oturumu: oyun durumunu tutan "ev sahibi" ile oyuncu ekranları arasındaki bağlantı.
+ *
+ * Arayüz yalnızca `DuelSession` arayüzünü bilir: durumu okur/abone olur ve oyuncu niyetlerini (seçim, tahmin) gönderir.
+ *  - Yerel test modu (bugün): `LocalDuelSession` aynı cihazda iki oyuncuyu da barındırır; niyetler doğrudan motora gider.
+ *  - Çevrimiçi (ileride): eşleşme sistemi geldiğinde aynı arayüzü uygulayan bir `RemoteDuelSession` yazılır. Ev sahibi
+ *    (sunucu ya da oyunculardan biri) `reduce` ile durumu ilerletir ve her değişiklikte durumu (rev numarasıyla) yayınlar;
+ *    istemci yalnızca kendi koltuğu (seat) adına niyet gönderir ve gelen durumu gösterir. Motor ve arayüz değişmez.
+ */
+import { newDuel, reduce, type DuelIntent, type DuelMode, type DuelState, type DuelWorld } from './engine';
+
+export interface DuelSession {
+  getState(): DuelState;
+  subscribe(fn: (s: DuelState) => void): () => void;
+  send(intent: DuelIntent): void;
+  /** Bu ekranın kontrol ettiği koltuklar (yerelde ikisi, çevrimiçinde biri) */
+  readonly seats: (0 | 1)[];
+  dispose(): void;
+}
+
+export class LocalDuelSession implements DuelSession {
+  readonly seats: (0 | 1)[] = [0, 1];
+  private state: DuelState;
+  private subs = new Set<(s: DuelState) => void>();
+  private timer: ReturnType<typeof setInterval> | null = null;
+
+  constructor(mode: DuelMode, names: [string, string], private world: DuelWorld, private clock: () => number = () => Date.now(), autoTick = true) {
+    this.state = newDuel(mode, names, clock());
+    if (autoTick) this.timer = setInterval(() => this.tick(), 200);
+  }
+
+  getState() { return this.state; }
+  subscribe(fn: (s: DuelState) => void) { this.subs.add(fn); return () => { this.subs.delete(fn); }; }
+  send(intent: DuelIntent) { this.apply({ ...intent, now: this.clock() }); }
+  tick() { this.apply({ type: 'tick', now: this.clock() }); }
+  dispose() { if (this.timer) clearInterval(this.timer); this.timer = null; this.subs.clear(); }
+
+  private apply(a: Parameters<typeof reduce>[1]) {
+    const next = reduce(this.state, a, this.world);
+    if (next === this.state) return;
+    this.state = next;
+    for (const fn of this.subs) fn(next);
+  }
+}

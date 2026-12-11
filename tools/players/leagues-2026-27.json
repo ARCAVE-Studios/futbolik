@@ -1,0 +1,23 @@
+{
+ "season": "2026-27",
+ "sources": {
+  "ENG": "https://en.wikipedia.org/wiki/2026%E2%80%9327_Premier_League",
+  "GER": "https://en.wikipedia.org/wiki/2026%E2%80%9327_Bundesliga",
+  "TUR": "https://en.wikipedia.org/wiki/2026%E2%80%9327_S%C3%BCper_Lig",
+  "ITA": "https://en.wikipedia.org/wiki/2026%E2%80%9327_Serie_A",
+  "FRA": "https://en.wikipedia.org/wiki/2026%E2%80%9327_Ligue_1",
+  "ESP": "https://en.wikipedia.org/wiki/2026%E2%80%9327_La_Liga",
+  "NED": "https://en.wikipedia.org/wiki/2026%E2%80%9327_Eredivisie",
+  "BEL": "https://en.wikipedia.org/wiki/2026%E2%80%9327_Belgian_Pro_League"
+ },
+ "leagues": [
+  {"c":"ENG","country":"İngiltere","league":"Premier League","teams":[["Q9617","Arsenal"],["Q18711","Aston Villa"],["Q19568","Bournemouth"],["Q19571","Brentford"],["Q19453","Brighton"],["Q9616","Chelsea"],["Q19580","Coventry City"],["Q19467","Crystal Palace"],["Q5794","Everton"],["Q18708","Fulham"],["Q19477","Hull City"],["Q9653","Ipswich Town"],["Q1128631","Leeds United"],["Q1130849","Liverpool"],["Q50602","Manchester City"],["Q18656","Manchester United"],["Q18716","Newcastle United"],["Q19490","Nottingham Forest"],["Q18739","Sunderland"],["Q18741","Tottenham"]]},
+  {"c":"GER","country":"Almanya","league":"Bundesliga","teams":[["Q15755","Augsburg"],["Q141971","Union Berlin"],["Q51976","Werder Bremen"],["Q41420","Borussia Dortmund"],["Q692691","Elversberg"],["Q38245","Eintracht Frankfurt"],["Q106394","Freiburg"],["Q51974","Hamburg"],["Q22707","Hoffenheim"],["Q104770","Köln"],["Q702455","RB Leipzig"],["Q104761","Bayer Leverkusen"],["Q105254","Mainz 05"],["Q101959","Mönchengladbach"],["Q15789","Bayern Münih"],["Q160532","Paderborn"],["Q32494","Schalke 04"],["Q4512","Stuttgart"]]},
+  {"c":"TUR","country":"Türkiye","league":"Süper Lig","teams":[["Q1636019","Alanyaspor"],["Q1231804","Amedspor"],["Q857938","Başakşehir"],["Q172567","Beşiktaş"],["Q19613395","Çorum FK"],["Q2426819","Erzurumspor"],["Q118919","Eyüpspor"],["Q6601875","Fenerbahçe",["Q19648"]],["Q495299","Galatasaray",["Q43134"]],["Q824850","Gaziantep FK"],["Q641373","Gençlerbirliği"],["Q1423118","Göztepe"],["Q138230","Kasımpaşa"],["Q513237","Kocaelispor"],["Q513840","Konyaspor"],["Q272712","Rizespor"],["Q430107","Samsunspor"],["Q192641","Trabzonspor"]]},
+  {"c":"ITA","country":"İtalya","league":"Serie A","teams":[["Q1886","Atalanta"],["Q1893","Bologna"],["Q1900","Cagliari"],["Q1120838","Como"],["Q2052","Fiorentina"],["Q845043","Frosinone"],["Q2074","Genoa"],["Q631","Inter"],["Q1422","Juventus"],["Q2609","Lazio"],["Q13391","Lecce"],["Q1543","Milan"],["Q289482","Monza"],["Q2641","Napoli"],["Q2693","Parma"],["Q2739","Roma"],["Q8603","Sassuolo"],["Q2768","Torino"],["Q2798","Udinese"],["Q501245","Venezia"]]},
+  {"c":"FRA","country":"Fransa","league":"Ligue 1","teams":[["Q845137","Angers"],["Q182876","Auxerre"],["Q218372","Brest"],["Q328658","Le Havre"],["Q210864","Le Mans"],["Q191843","Lens"],["Q19516","Lille"],["Q48911","Lorient"],["Q704","Lyon"],["Q132885","Marsilya"],["Q180305","Monaco"],["Q185163","Nice"],["Q1051013","Paris FC"],["Q483020","Paris Saint-Germain"],["Q19509","Rennes"],["Q126334","Strasbourg"],["Q19518","Toulouse"],["Q501693","Troyes"]]},
+  {"c":"ESP","country":"İspanya","league":"La Liga","teams":[["Q223620","Alavés"],["Q8687","Athletic Bilbao"],["Q8701","Atlético Madrid"],["Q7156","Barcelona"],["Q8749","Celta Vigo"],["Q8760","Deportivo La Coruña"],["Q10512","Elche"],["Q8780","Espanyol"],["Q8806","Getafe"],["Q8823","Levante"],["Q8857","Málaga"],["Q10286","Osasuna"],["Q12236","Racing Santander"],["Q10300","Rayo Vallecano"],["Q8723","Real Betis"],["Q8682","Real Madrid"],["Q10315","Real Sociedad"],["Q10329","Sevilla"],["Q10333","Valencia"],["Q12297","Villarreal"]]},
+  {"c":"NED","country":"Hollanda","league":"Eredivisie","teams":[["Q24904","ADO Den Haag"],["Q81888","Ajax"],["Q191264","AZ Alkmaar"],["Q875120","Cambuur"],["Q370712","Excelsior"],["Q134241","Feyenoord"],["Q854167","Fortuna Sittard"],["Q749589","Go Ahead Eagles"],["Q24711","Groningen"],["Q200321","Heerenveen"],["Q318348","NEC Nijmegen"],["Q269151","PEC Zwolle"],["Q11938","PSV"],["Q209895","Sparta Rotterdam"],["Q1071713","Telstar"],["Q19603","Twente"],["Q24680","Utrecht"],["Q332664","Willem II"]]},
+  {"c":"BEL","country":"Belçika","league":"Pro League","teams":[["Q187528","Anderlecht"],["Q732002","Antwerp"],["Q509170","Beveren"],["Q364698","Cercle Brugge"],["Q19585","Charleroi"],["Q190916","Club Brugge"],["Q216032","Genk"],["Q18232","Gent"],["Q618620","Kortrijk"],["Q536651","La Louvière"],["Q1668203","Lommel SK"],["Q113000","Mechelen"],["Q916199","OH Leuven"],["Q138248","Sint-Truiden"],["Q190561","Standard Liège"],["Q196160","Union Saint-Gilloise"],["Q849544","Westerlo"],["Q376635","Zulte Waregem"]]}
+ ]
+}
