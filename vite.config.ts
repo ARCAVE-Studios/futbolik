@@ -9,6 +9,8 @@ import { createHash } from 'node:crypto';
  *  - `npm run build`          → normal multi-file build for the web (Vercel) with PWA
  *                               (manifest, icons, service worker).
  *  - `npm run build:artifact` → single self-contained HTML (vite-plugin-singlefile), no PWA.
+ *                               No Supabase either: claude.ai artifact pages block fetch/WebSocket to
+ *                               other hosts, so that build keeps the artifact `db` leaderboards.
  */
 
 // Removes the PWA tags (between the markers in index.html) from the single-file artifact build.
@@ -41,7 +43,7 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: artifact ? [react(), stripPwaTags(), viteSingleFile()] : [react(), pwaPlugin()],
     publicDir: artifact ? false : 'public',
-    define: { __PWA__: JSON.stringify(!artifact) },
+    define: { __PWA__: JSON.stringify(!artifact), __SUPABASE__: JSON.stringify(!artifact) },
     build: {
       target: 'es2019',
       chunkSizeWarningLimit: 7000,

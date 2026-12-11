@@ -17,9 +17,12 @@ import {
   buildMysteryBoard, cleanName, loadMystery, localProfiles, markSeen, personalBest, playerKey, recordMystery, savePrefs,
   type MysteryGameRec, type MysteryProfile, type MysteryStore,
 } from '../data/mysteryStore';
-import { connectOnline, type OnlineConn } from '../lib/onlineBoard';
-import { submitMystery, subscribeMysteryBoard } from '../lib/mysteryOnline';
-import { FILTER_LABEL, weekStart, type BoardFilter } from '../data/streakStore';
+import { BOARD_LIMIT, type OnlineConn } from '../lib/onlineBoard';
+import { openMysteryBoard } from '../lib/mysteryOnline';
+import { FILTER_LABEL, topWithMe, weekStart, type BoardFilter } from '../data/streakStore';
+import { supabaseEnabled } from '../lib/supabase';
+import { useAuth } from '../contexts/AuthContext';
+import { SignInInline } from './Account';
 import { copy, fit, roundRect, type ShareOutcome } from '../lib/share';
 import { formatDayTr, istanbulDateKey } from '../lib/daily';
 import { DIFFICULTY_LABEL } from '../types';
@@ -34,25 +37,27 @@ const asOfTr = (key: string) => formatDayTr(key, false);
 /* ------------------------------ Çevrimiçi bağlantı ------------------------------ */
 
 type OnlineStatus = 'connecting' | 'off' | 'ready' | 'error';
-interface OnlineState { status: OnlineStatus; conn: OnlineConn | null; rows: MysteryProfile[]; submit: '' | 'pending' | 'ok' | 'denied' | 'error' }
+interface OnlineState { status: OnlineStatus; conn: OnlineConn<MysteryProfile> | null; rows: MysteryProfile[]; submit: '' | 'pending' | 'ok' | 'denied' | 'error' }
 
 function useMysteryOnline(): [OnlineState, React.Dispatch<React.SetStateAction<OnlineState>>] {
+  const { ready, user } = useAuth();
+  const uid = user?.id ?? null;
   const [st, setSt] = useState<OnlineState>({ status: 'connecting', conn: null, rows: [], submit: '' });
   useEffect(() => {
+    if (!ready) return;
     let alive = true; let unsub = () => {};
     (async () => {
-      for (let i = 0; i < 15 && !(window as unknown as { claude?: unknown }).claude; i++) await new Promise((r) => setTimeout(r, 200));
-      const conn = await connectOnline();
+      const conn = await openMysteryBoard(uid).catch(() => null);
       if (!alive) return;
-      if (!conn) { setSt((s) => ({ ...s, status: 'off' })); return; }
-      setSt((s) => ({ ...s, conn }));
-      unsub = subscribeMysteryBoard(conn, (rows) => alive && setSt((s) => ({ ...s, rows, status: 'ready' })), () => alive && setSt((s) => ({ ...s, status: 'error' })));
+      if (!conn) { setSt((s) => ({ ...s, status: 'off', conn: null })); return; }
+      setSt((s) => ({ ...s, conn, submit: '' }));
+      unsub = conn.subscribe((rows) => alive && setSt((s) => ({ ...s, rows, status: 'ready' })), () => alive && setSt((s) => ({ ...s, status: 'error' })));
     })();
     return () => { alive = false; unsub(); };
-  }, []);
+  }, [ready, uid]);
   return [st, setSt];
 }
-const writable = (o: OnlineState) => !!o.conn && o.conn.canWrite !== false && o.submit !== 'denied';
+const writable = (o: OnlineState) => !!o.conn && !!o.conn.uid && o.conn.canWrite !== false && o.submit !== 'denied';
 
 /* ------------------------------ Kök ------------------------------ */
 
@@ -102,7 +107,7 @@ export function Mystery({ defaultName, onActiveChange }: { defaultName: string; 
     if (writable(online) && online.conn) {
       const conn = online.conn;
       setOnline((s) => ({ ...s, submit: 'pending' }));
-      submitMystery(conn, g.player, sum.total, at, rec.day).then((res) => setOnline((s) => ({ ...s, submit: res })));
+      conn.submit(g.player, sum.total, at, rec.day).then((res) => setOnline((s) => ({ ...s, submit: res })), () => setOnline((s) => ({ ...s, submit: 'error' })));
     }
     setEnd({ rec, done: g.done, prevBest: r.prevBest, newRecord: r.newRecord, level: g.level });
     setGame(null);
@@ -395,7 +400,8 @@ function MysteryEnd({ end, store, online, onReplay, onBoard, onHome }: {
   const localRows = useMemo(() => buildMysteryBoard(localProfiles(store.games), 'all', today), [store.games, today]);
   const localRank = localRows.find((x) => x.key === end.rec.pkey)?.rank ?? null;
   const onlineRows = useMemo(() => buildMysteryBoard(online.rows, 'all', today), [online.rows, today]);
-  const onlineRank = online.conn && online.submit === 'ok' ? onlineRows.find((x) => x.key === online.conn!.uid)?.rank ?? null : null;
+  const me = online.conn?.uid ?? null;
+  const onlineRank = me && online.submit === 'ok' ? onlineRows.find((x) => x.key === me)?.rank ?? null : null;
   const msg = s.total >= 32 ? 'Futbol ansiklopedisi!' : s.total >= 24 ? 'Çok güçlü bir performans!' : s.total >= 15 ? 'İyi iş, rekoru zorla!' : s.total > 0 ? 'Isınma turu. Rövanş zamanı!' : 'Bu sefer olmadı. Tekrar dene!';
 
   const doShare = async () => setShare(await shareMystery(s, LEVEL_LABEL[end.level], end.rec.player));
@@ -419,7 +425,7 @@ function MysteryEnd({ end, store, online, onReplay, onBoard, onHome }: {
           <div><span className="muted">Ort. ipucu (doğrularda)</span><b>{s.avgClue === null ? '—' : s.avgClue.toLocaleString('tr-TR', { maximumFractionDigits: 1 })}</b></div>
           <div><span className="muted">Kişisel en yüksek</span><b>{best}</b></div>
           <div><span className="muted">Sıralama (bu cihaz)</span><b>{localRank ? `${localRank}.` : '—'}</b></div>
-          {online.conn && <div><span className="muted">Çevrimiçi sıralama</span><b>{onlineRank ? `${onlineRank}.` : online.submit === 'pending' ? '…' : '—'}</b>
+          {writable(online) && <div><span className="muted">Çevrimiçi sıralama</span><b>{onlineRank ? `${onlineRank}.` : online.submit === 'pending' ? '…' : '—'}</b>
             <small className="muted">{online.submit === 'ok' ? 'kaydedildi' : online.submit === 'denied' ? 'yazma izni yok' : online.submit === 'error' ? 'kaydedilemedi' : ''}</small></div>}
         </div>
         <p className="muted">{s.best ? <>En az ipucuyla bilinen: <b>{s.best.names.join(', ')}</b> ({s.best.clue}. ipucu)</> : 'Bu oyunda doğru bilinen futbolcu yok.'}</p>
@@ -513,8 +519,8 @@ function MysteryBoard({ store, online, currentKey }: { store: MysteryStore; onli
   useEffect(() => { if (online.conn) setSrc('online'); }, [online.conn]);
   const today = istanbulDateKey();
   const isOnline = src === 'online';
-  const rows = useMemo(() => buildMysteryBoard(isOnline ? online.rows : localProfiles(store.games), filter, today), [isOnline, online.rows, store.games, filter, today]);
-  const meKey = isOnline ? online.conn?.uid : currentKey;
+  const meKey = isOnline ? online.conn?.uid ?? null : currentKey;
+  const rows = useMemo(() => topWithMe(buildMysteryBoard(isOnline ? online.rows : localProfiles(store.games), filter, today), meKey, BOARD_LIMIT), [isOnline, online.rows, store.games, filter, today, meKey]);
   return (
     <section className="panel sk-board" data-testid="gf-leaderboard">
       <div className="sk-board-head">
@@ -533,10 +539,13 @@ function MysteryBoard({ store, online, currentKey }: { store: MysteryStore; onli
         {filter === 'day' ? `Bugün (${formatDayTr(today, false)}, TSİ) alınan en yüksek puanlar.` : filter === 'week' ? `Bu hafta (Pazartesi ${formatDayTr(weekStart(today), false)}’ten bu yana) alınan en yüksek puanlar.` : 'Tüm zamanların en yüksek puanları.'}
         {' '}Sıralama tek oyundaki en yüksek toplam puana göredir (en fazla {MAX_SCORE}); eşit puanlar aynı sırayı paylaşır. Tüm zorluk seviyeleri sayılır.
       </p>
-      {isOnline && online.status === 'off' && <p className="notice warn">Çevrimiçi tablo bu görünümde kullanılamıyor. Oyun claude.ai’daki paylaşılan bağlantıdan, oturum açılmış olarak açıldığında sunucudaki ortak tabloya bağlanır. Sahte veya örnek global sıralama gösterilmez; şu an yalnızca “Bu cihaz” tablosu çalışıyor.</p>}
+      {isOnline && online.status === 'off' && <p className="notice warn">{supabaseEnabled ? 'Çevrimiçi tablo şu an kullanılamıyor.' : 'Çevrimiçi tablo bu görünümde kullanılamıyor. Oyun claude.ai’daki paylaşılan bağlantıdan, oturum açılmış olarak açıldığında sunucudaki ortak tabloya bağlanır.'} Sahte veya örnek global sıralama gösterilmez; şu an yalnızca “Bu cihaz” tablosu çalışıyor.</p>}
       {isOnline && online.status === 'error' && <p className="notice warn">Çevrimiçi tabloya şu an ulaşılamıyor. Sonra tekrar dene.</p>}
       {isOnline && online.status === 'connecting' && <p className="muted">Çevrimiçi tabloya bağlanılıyor…</p>}
-      {isOnline && online.conn && !writable(online) && <p className="notice warn">Bu hesapla tabloyu görebilirsin ama sonuç gönderemezsin (yalnızca görüntüleme izni). Sonuçların bu cihazda saklanır.</p>}
+      {isOnline && online.conn?.kind === 'supabase' && !online.conn.uid && (
+        <div className="notice lb-signin"><span>Puanlarını bu tabloya yazdırmak için Google hesabınla giriş yap. Giriş yapmadan oynadığın oyunlar bu cihazda saklanır.</span><SignInInline /></div>
+      )}
+      {isOnline && online.conn?.uid && !writable(online) && <p className="notice warn">Bu hesapla tabloyu görebilirsin ama sonuç gönderemezsin (yalnızca görüntüleme izni). Sonuçların bu cihazda saklanır.</p>}
       {(!isOnline || online.status === 'ready') && (rows.length === 0 ? (
         <p className="muted sk-empty">{isOnline ? 'Çevrimiçi tabloda bu dönem için henüz sonuç yok. İlk skoru sen yaz!' : 'Bu dönem için bu cihazda henüz oyun yok.'}</p>
       ) : (

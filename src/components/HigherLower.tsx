@@ -9,10 +9,13 @@ import { loadHL, savePrefs } from '../data/hlStore';
 import { StreakDeck } from '../lib/streakDeck';
 import {
   BADGES, BADGE_NAME, FILTER_LABEL, MILESTONES, MILESTONE_TEXT, buildBoard, cleanName, deletePlayer, endMessage, heatOf, loadStreak, periodStat,
-  playerKey, rankFor, recordGame, setCurrentPlayer, summarizeProfile, weekStart,
+  playerKey, rankFor, recordGame, setCurrentPlayer, summarizeProfile, topWithMe, weekStart,
   type BoardFilter, type PlayerProfile, type StreakGame, type StreakStore, type WrongInfo,
 } from '../data/streakStore';
-import { connectOnline, submitOnline, subscribeBoard, type OnlineConn } from '../lib/onlineBoard';
+import { BOARD_LIMIT, openHLBoard, type OnlineConn } from '../lib/onlineBoard';
+import { supabaseEnabled } from '../lib/supabase';
+import { useAuth } from '../contexts/AuthContext';
+import { SignInInline } from './Account';
 import { drawStreakCard, shareStreak, streakShareText, type StreakShareData } from '../lib/hlShare';
 import { copy, type ShareOutcome } from '../lib/share';
 import { formatNumber } from '../lib/number';
@@ -100,31 +103,35 @@ function Sources({ q }: { q: HLQuestion }) {
 /* ------------------------------ Çevrimiçi bağlantı ------------------------------ */
 
 type OnlineStatus = 'connecting' | 'off' | 'ready' | 'error';
-interface OnlineState { status: OnlineStatus; conn: OnlineConn | null; rows: PlayerProfile[]; confirmed: boolean; slow: boolean; submit: '' | 'pending' | 'ok' | 'denied' | 'error' }
+interface OnlineState { status: OnlineStatus; conn: OnlineConn<PlayerProfile> | null; rows: PlayerProfile[]; confirmed: boolean; slow: boolean; submit: '' | 'pending' | 'ok' | 'denied' | 'error' }
 
 function useOnline(): [OnlineState, React.Dispatch<React.SetStateAction<OnlineState>>] {
+  const { ready, user } = useAuth();
+  const uid = user?.id ?? null;
   const [st, setSt] = useState<OnlineState>({ status: 'connecting', conn: null, rows: [], confirmed: false, slow: false, submit: '' });
   useEffect(() => {
+    if (!ready) return;
     let alive = true; let unsub = () => {}; let timer = 0;
     const start = async () => {
-      // Çalışma ortamı (claude.ai) birkaç saniye içinde hazır olmazsa yalnızca yerel tablo kullanılır.
-      for (let i = 0; i < 15 && !(window as unknown as { claude?: unknown }).claude; i++) await new Promise((r) => setTimeout(r, 200));
-      const conn = await connectOnline();
+      // Web: Supabase; artifact: claude.ai `db` (birkaç saniye içinde hazır olmazsa yalnızca yerel tablo).
+      const conn = await openHLBoard(uid).catch(() => null);
       if (!alive) return;
-      if (!conn) { setSt((s) => ({ ...s, status: 'off' })); return; }
-      setSt((s) => ({ ...s, conn }));
+      if (!conn) { setSt((s) => ({ ...s, status: 'off', conn: null })); return; }
+      setSt((s) => ({ ...s, conn, submit: '' }));
       timer = window.setTimeout(() => alive && setSt((s) => ({ ...s, slow: !s.confirmed })), 10000);
-      unsub = subscribeBoard(conn,
+      unsub = conn.subscribe(
         (rows, confirmed) => { if (!alive) return; if (confirmed) clearTimeout(timer); setSt((s) => ({ ...s, rows, confirmed: s.confirmed || confirmed, slow: confirmed ? false : s.slow, status: 'ready' })); },
         () => { clearTimeout(timer); if (alive) setSt((s) => ({ ...s, status: 'error' })); });
     };
     start();
     return () => { alive = false; clearTimeout(timer); unsub(); };
-  }, []);
+  }, [ready, uid]);
   return [st, setSt];
 }
 
-const onlineWritable = (o: OnlineState) => !!o.conn && o.conn.canWrite !== false && o.submit !== 'denied';
+const onlineWritable = (o: OnlineState) => !!o.conn && !!o.conn.uid && o.conn.canWrite !== false && o.submit !== 'denied';
+/** Çevrimiçi tablodaki “ben” anahtarı (giriş yapılmamışsa yok). */
+const onlineMe = (o: OnlineState) => o.conn?.uid ?? null;
 
 /* ------------------------------ Kök bileşen ------------------------------ */
 
@@ -189,7 +196,7 @@ export function HigherLower({ defaultName, onActiveChange }: { defaultName: stri
     if (g.ranked && onlineWritable(online) && online.conn) {
       const conn = online.conn;
       setOnline((s) => ({ ...s, submit: 'pending' }));
-      submitOnline(conn, g.player, g.streak, at, rec.day).then((res) => setOnline((s) => ({ ...s, submit: res })));
+      conn.submit(g.player, g.streak, at, rec.day).then((res) => setOnline((s) => ({ ...s, submit: res })), () => setOnline((s) => ({ ...s, submit: 'error' })));
     }
     return { game: rec, prevBest: r.prevBest, newRecord: r.newRecord, log: g.log, cycle: deck.current?.cycle ?? 0 };
   };
@@ -393,7 +400,7 @@ function StreakHome({ name, setName, store, practice, setPractice, setIds, setSe
 
       {prof && (
         <section className="panel">
-          <div className="row between wrap"><h2>{prof.name}</h2><span className="muted small">{online.conn ? 'Çevrimiçi tabloya bağlı' : 'Bu cihazda kayıtlı'}</span></div>
+          <div className="row between wrap"><h2>{prof.name}</h2><span className="muted small">{onlineWritable(online) ? 'Çevrimiçi tabloya bağlı' : 'Bu cihazda kayıtlı'}</span></div>
           <div className="hl-stats">
             <div><span className="muted">Kişisel rekor</span><b className="gold-t">{sum.best}</b></div>
             <div><span className="muted">Bugünkü en iyi</span><b>{sum.today}</b></div>
@@ -481,9 +488,11 @@ function StreakPlay({ g, leaving, onPick, onEnd, players, online, today, cycle, 
   const best = Math.max(g.startBest, g.streak);
   const record = g.ranked && g.startBest > 0 && g.streak > g.startBest;
 
-  const useOnlineRank = g.ranked && online.status === 'ready' && !!online.conn && online.rows.length > 0;
+  const useOnlineRank = g.ranked && online.status === 'ready' && onlineWritable(online) && online.rows.length > 0;
   const rows = useMemo(() => buildBoard(useOnlineRank ? online.rows : players, 'all', today), [useOnlineRank, online.rows, players, today]);
-  const rank = g.ranked ? rankFor(rows, useOnlineRank ? online.conn!.uid : g.pkey, best) : null;
+  const rawRank = g.ranked ? rankFor(rows, useOnlineRank ? onlineMe(online)! : g.pkey, best) : null;
+  // Supabase yalnızca ilk 20'yi döndürür: daha aşağısı için kesin sıra bilinmez.
+  const rank = rawRank && useOnlineRank && online.conn?.kind === 'supabase' && rawRank > BOARD_LIMIT ? null : rawRank;
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
@@ -579,7 +588,7 @@ function StreakEnd({ end, store, online, today, onReplay, onBoard, onProfile, on
   const localRank = allRows.find((r) => r.key === game.pkey)?.rank ?? null;
   const dayRank = dayRows.find((r) => r.key === game.pkey)?.rank ?? null;
   const onlineRows = useMemo(() => buildBoard(online.rows, 'all', today), [online.rows, today]);
-  const onlineRank = online.conn && online.submit === 'ok' ? onlineRows.find((r) => r.key === online.conn!.uid)?.rank ?? null : null;
+  const onlineRank = onlineMe(online) && online.submit === 'ok' ? onlineRows.find((r) => r.key === onlineMe(online))?.rank ?? null : null;
   const share: StreakShareData = { name: game.player, streak: game.streak, best, newRecord, rank: onlineRank ?? localRank, rankScope: onlineRank ? 'çevrimiçi tablo' : 'bu cihaz' };
   const img = useMemo(() => { try { return drawStreakCard(share)?.toDataURL('image/png') || ''; } catch { return ''; } }, [share.name, share.streak, share.best, share.newRecord, share.rank, share.rankScope]); // eslint-disable-line react-hooks/exhaustive-deps
   const [msg, setMsg] = useState('');
@@ -605,7 +614,7 @@ function StreakEnd({ end, store, online, today, onReplay, onBoard, onProfile, on
           <div><span className="muted">Bir sonraki hedefin</span><b>{best + 1}</b></div>
           <div><span className="muted">Sıralama · tüm zamanlar</span><b data-testid="end-rank">{game.ranked && localRank ? `${localRank}.` : '—'}</b><small className="muted">bu cihaz</small></div>
           <div><span className="muted">Sıralama · bugün</span><b>{game.ranked && dayRank ? `${dayRank}.` : '—'}</b><small className="muted">bu cihaz</small></div>
-          {online.conn && game.ranked && (
+          {onlineWritable(online) && game.ranked && (
             <div><span className="muted">Çevrimiçi sıralama</span><b>{onlineRank ? `${onlineRank}.` : online.submit === 'pending' ? '…' : '—'}</b>
               <small className="muted">{online.submit === 'ok' ? 'kaydedildi' : online.submit === 'denied' ? 'yazma izni yok' : online.submit === 'error' ? 'kaydedilemedi' : online.submit === 'pending' ? 'kaydediliyor' : ''}</small></div>
           )}
@@ -682,8 +691,8 @@ function Leaderboard({ players, online, currentKey, today }: { players: PlayerPr
   const [src, setSrc] = useState<'local' | 'online'>(online.conn ? 'online' : 'local');
   useEffect(() => { if (online.conn) setSrc('online'); }, [online.conn]);
   const isOnline = src === 'online';
-  const rows = useMemo(() => buildBoard(isOnline ? online.rows : players, filter, today), [isOnline, online.rows, players, filter, today]);
-  const meKey = isOnline ? online.conn?.uid : currentKey;
+  const meKey = isOnline ? onlineMe(online) : currentKey;
+  const rows = useMemo(() => topWithMe(buildBoard(isOnline ? online.rows : players, filter, today), meKey, BOARD_LIMIT), [isOnline, online.rows, players, filter, today, meKey]);
 
   return (
     <section className="panel sk-board" data-testid="leaderboard">
@@ -735,14 +744,19 @@ function Leaderboard({ players, online, currentKey, today }: { players: PlayerPr
 }
 
 function OnlineNote({ online }: { online: OnlineState }) {
-  if (online.status === 'off') return <p className="notice warn">Çevrimiçi tablo bu görünümde kullanılamıyor. Oyun claude.ai’daki paylaşılan bağlantıdan, oturum açılmış olarak açıldığında sunucudaki ortak tabloya bağlanır. Şu an yalnızca “Bu cihaz” tablosu çalışıyor; sahte veya örnek global veri gösterilmez.</p>;
+  if (online.status === 'off') return <p className="notice warn">{supabaseEnabled ? 'Çevrimiçi tablo şu an kullanılamıyor.' : 'Çevrimiçi tablo bu görünümde kullanılamıyor. Oyun claude.ai’daki paylaşılan bağlantıdan, oturum açılmış olarak açıldığında sunucudaki ortak tabloya bağlanır.'} Şu an yalnızca “Bu cihaz” tablosu çalışıyor; sahte veya örnek global veri gösterilmez.</p>;
   if (online.status === 'error') return <p className="notice warn">Çevrimiçi tabloya şu an ulaşılamıyor. Sonra tekrar dene.</p>;
   if (online.status === 'connecting' && !online.conn) return <p className="muted">Çevrimiçi tabloya bağlanılıyor…</p>;
   return (
     <>
       {online.slow && <p className="notice warn">Çevrimiçi veriler henüz doğrulanamadı; gösterilenler güncel olmayabilir.</p>}
-      {online.conn && !onlineWritable(online) && <p className="notice warn">Bu hesapla tabloyu görüntüleyebilirsin ama sonuç gönderemezsin (yalnızca görüntüleme izni). Sonuçların bu cihazda saklanmaya devam eder.</p>}
-      <p className="hint">Çevrimiçi tablo sunucuda saklanır ve oyunu açan herkes aynı tabloyu görür. Her Claude hesabı tek satırdır; son kullandığın kullanıcı adıyla görünür.</p>
+      {online.conn?.kind === 'supabase' && !online.conn.uid && (
+        <div className="notice lb-signin"><span>Skorlarını bu tabloya yazdırmak için Google hesabınla giriş yap. Giriş yapmadan oynadığın oyunlar bu cihazda saklanır.</span><SignInInline /></div>
+      )}
+      {online.conn?.uid && !onlineWritable(online) && <p className="notice warn">Bu hesapla tabloyu görüntüleyebilirsin ama sonuç gönderemezsin (yalnızca görüntüleme izni). Sonuçların bu cihazda saklanmaya devam eder.</p>}
+      <p className="hint">{online.conn?.kind === 'supabase'
+        ? `Çevrimiçi tablo sunucuda saklanır ve oyunu açan herkes aynı tabloyu görür. Her hesap tek satırdır ve Google hesabındaki adla görünür; ilk ${BOARD_LIMIT} sıra listelenir.`
+        : 'Çevrimiçi tablo sunucuda saklanır ve oyunu açan herkes aynı tabloyu görür. Her Claude hesabı tek satırdır; son kullandığın kullanıcı adıyla görünür.'}</p>
     </>
   );
 }

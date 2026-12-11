@@ -52,6 +52,8 @@ export interface PlayerProfile {
   days: Record<string, DayRec>;
   /** Kazanılan seri rozetleri: eşik → ilk kazanıldığı an. */
   badges: Record<string, string>;
+  /** Sunucunun hesapladığı sıralar (Supabase tablosu yalnızca ilk oyuncuları döndürdüğü için). */
+  ranks?: Partial<Record<BoardFilter, number>>;
 }
 
 export interface StreakStore {
@@ -160,14 +162,21 @@ export interface BoardRow { key: string; name: string; streak: number; games: nu
  * Sıralama: en yüksek seri önce. Eşit seriler AYNI sırayı alır (1, 1, 3 …).
  * Eşitlikte, gösterim sırası için rekoru daha önce yapan üstte listelenir.
  */
-export function buildBoard(players: Pick<PlayerProfile, 'key' | 'name' | 'best' | 'bestAt' | 'games' | 'totalCorrect' | 'days'>[], filter: BoardFilter, today: string = istanbulDateKey()): BoardRow[] {
-  const rows: Omit<BoardRow, 'rank'>[] = [];
+export function buildBoard(players: Pick<PlayerProfile, 'key' | 'name' | 'best' | 'bestAt' | 'games' | 'totalCorrect' | 'days' | 'ranks'>[], filter: BoardFilter, today: string = istanbulDateKey()): BoardRow[] {
+  const rows: (Omit<BoardRow, 'rank'> & { srv?: number })[] = [];
   for (const p of players) {
     const st = periodStat(p, filter, today);
-    if (st) rows.push({ key: p.key, name: p.name, streak: st.streak, games: st.games, at: st.at });
+    if (st) rows.push({ key: p.key, name: p.name, streak: st.streak, games: st.games, at: st.at, srv: p.ranks?.[filter] });
   }
   rows.sort((a, b) => b.streak - a.streak || a.at.localeCompare(b.at) || a.name.localeCompare(b.name, 'tr'));
-  return rows.map((r) => ({ ...r, rank: 1 + rows.filter((x) => x.streak > r.streak).length }));
+  return rows.map(({ srv, ...r }) => ({ ...r, rank: srv ?? 1 + rows.filter((x) => x.streak > r.streak).length }));
+}
+
+/** Tablonun ilk `n` sırası; kullanıcı bunların dışındaysa onun satırı da sona eklenir. */
+export function topWithMe<R extends { key: string; rank: number }>(rows: R[], meKey: string | null | undefined, n = 20): R[] {
+  const top = rows.filter((r) => r.rank <= n);
+  const me = meKey ? rows.find((r) => r.key === meKey) : undefined;
+  return me && !top.includes(me) ? [...top, me] : top;
 }
 
 /** Verilen seri, tablodaki diğer oyunculara göre kaçıncı sıraya denk gelir (kendi satırı hariç). */
