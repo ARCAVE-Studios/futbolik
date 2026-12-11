@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#20c997"/>
+      <stop offset="1" stop-color="#0ca678"/>
+    </linearGradient>
+    <radialGradient id="shade" cx="0.38" cy="0.34" r="0.75">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.75" stop-color="#f3f8fb"/>
+      <stop offset="1" stop-color="#d7e6ef"/>
+    </radialGradient>
+    <clipPath id="ball"><circle cx="256" cy="256" r="150"/></clipPath>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <ellipse cx="256" cy="420" rx="120" ry="16" fill="#0b6b4c" opacity=".35"/>
+  <circle cx="256" cy="256" r="150" fill="url(#shade)"/>
+  <g clip-path="url(#ball)" fill="#14304d" stroke="#14304d" stroke-width="6" stroke-linejoin="round">
+    <!-- central pentagon -->
+    <polygon points="256,196 313,237 291,304 221,304 199,237"/>
+    <!-- seams from central pentagon to edge pentagons -->
+    <line x1="256" y1="196" x2="256" y2="140" fill="none"/>
+    <line x1="313" y1="237" x2="366" y2="220" fill="none"/>
+    <line x1="291" y1="304" x2="324" y2="350" fill="none"/>
+    <line x1="221" y1="304" x2="188" y2="350" fill="none"/>
+    <line x1="199" y1="237" x2="146" y2="220" fill="none"/>
+    <!-- edge pentagons (partly outside the ball) -->
+    <polygon points="256,140 218,112 232,68 280,68 294,112"/>
+    <polygon points="366,220 380,175 425,172 440,216 403,243"/>
+    <polygon points="324,350 369,350 384,394 346,421 309,394"/>
+    <polygon points="188,350 203,394 166,421 128,394 143,350"/>
+    <polygon points="146,220 109,243 72,216 87,172 132,175"/>
+    <!-- seams between edge pentagons -->
+    <line x1="294" y1="112" x2="380" y2="175" fill="none"/>
+    <line x1="403" y1="243" x2="369" y2="350" fill="none"/>
+    <line x1="309" y1="394" x2="203" y2="394" fill="none"/>
+    <line x1="143" y1="350" x2="109" y2="243" fill="none"/>
+    <line x1="132" y1="175" x2="218" y2="112" fill="none"/>
+  </g>
+  <circle cx="256" cy="256" r="150" fill="none" stroke="#0b6b4c" stroke-opacity=".25" stroke-width="4"/>
+</svg>
