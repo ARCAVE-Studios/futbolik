@@ -82,7 +82,7 @@ function DuelSetup({ mode, names, loading, onStart, onOnline }: { mode: DuelMode
           <div className="duel-online-cta">
             <div>
               <b>Arkadaşınla online oyna</b>
-              <span>Bir oda kur, 5 haneli kodu arkadaşına gönder; o kodla katılınca maç başlar. İkiniz de Google ile giriş yapmalısınız.</span>
+              <span>Bir oda kur, 5 haneli kodu arkadaşına gönder; o kodla katılınca maç başlar. İkiniz de giriş yapmış olmalısınız.</span>
             </div>
             <button type="button" className="btn primary" onClick={onOnline} data-testid="duel-online">Online oda</button>
           </div>

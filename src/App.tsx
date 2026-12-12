@@ -9,6 +9,7 @@ import { EndScreen } from './components/EndScreen';
 import { Admin } from './components/Admin';
 import { Scoreboard, ConfirmDialog, SoundToggle } from './components/common';
 import { AccountButton } from './components/Account';
+import { AuthDialog } from './components/AuthDialog';
 import { installTapSounds, sfx } from './lib/fx';
 import { DailyScreen, ShareCard } from './components/Daily';
 import { HigherLower } from './components/HigherLower';
@@ -176,6 +177,7 @@ export default function App() {
 
       <ConfirmDialog open={quitOpen} title="Oyundan çıkılsın mı?" body={screen === 'hl' ? 'Oyun burada biter; ulaştığın seri kaydedilir.' : screen === 'gf' || screen === 'duel' || screen === 'kp' ? 'Bu oyun yarıda kalır; skor kaydedilmez.' : 'Bu oyunun skoru kaydedilmeyecek.'} confirmLabel="Oyundan çık" danger
         onCancel={() => setQuitOpen(false)} onConfirm={() => { setQuitOpen(false); setGame(null); setHlActive(false); setGfActive(false); setDuelActive(false); setKpActive(false); setScreen('start'); }} />
+      <AuthDialog />
     </div>
   );
 }

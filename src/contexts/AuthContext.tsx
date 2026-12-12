@@ -1,5 +1,5 @@
 /**
- * Oturum durumu (Supabase + Google ile giriş). Yalnızca web derlemesinde etkin; artifact derlemesinde
+ * Oturum durumu (Supabase: e-posta + şifre ya da Google ile giriş). Yalnızca web derlemesinde etkin; artifact derlemesinde
  * `enabled` false olur ve hiçbir giriş arayüzü gösterilmez.
  *
  * Giriş yapmak isteğe bağlıdır: giriş yapmayan herkes oyunları eskisi gibi oynar, skorları bu cihazda
@@ -11,6 +11,16 @@ import { getSupabase, supabaseEnabled } from '../lib/supabase';
 
 export interface AuthUser { id: string; name: string; avatarUrl: string | null }
 
+/** Giriş penceresinin görünümü: giriş, kayıt, şifre sıfırlama isteği, bağlantıdan gelince yeni şifre. */
+export type AuthView = 'signin' | 'signup' | 'forgot' | 'recovery';
+
+/** E-posta işlemlerinin sonucu: hata metni ya da (başarıda) bilgi metni. */
+export interface AuthResult { ok: boolean; message: string }
+
+/** Şifre sıfırlama bağlantısının dönüş adresine eklenen işaret (yedek: PASSWORD_RECOVERY olayı kaçarsa). */
+const RECOVERY_PARAM = 'sifre';
+export const MIN_PASSWORD = 6;
+
 export interface AuthValue {
   /** Bu derlemede giriş özelliği var mı? */
   enabled: boolean;
@@ -18,12 +28,27 @@ export interface AuthValue {
   ready: boolean;
   user: AuthUser | null;
   error: string;
-  signIn(): Promise<void>;
+  /** Giriş penceresini açar (varsayılan: giriş görünümü). */
+  signIn(view?: AuthView): Promise<void>;
   signOut(): Promise<void>;
+  /** Açık giriş penceresi görünümü; null = kapalı */
+  dialog: AuthView | null;
+  openDialog(view: AuthView): void;
+  closeDialog(): void;
+  signInWithGoogle(): Promise<void>;
+  signInWithEmail(email: string, password: string): Promise<AuthResult>;
+  signUpWithEmail(email: string, password: string, name: string): Promise<AuthResult>;
+  sendPasswordReset(email: string): Promise<AuthResult>;
+  updatePassword(password: string): Promise<AuthResult>;
 }
 
 const noop = async () => {};
-const OFF: AuthValue = { enabled: false, ready: true, user: null, error: '', signIn: noop, signOut: noop };
+const offResult = async (): Promise<AuthResult> => ({ ok: false, message: 'Giriş şu an kullanılamıyor.' });
+const OFF: AuthValue = {
+  enabled: false, ready: true, user: null, error: '', signIn: noop, signOut: noop,
+  dialog: null, openDialog: () => {}, closeDialog: () => {}, signInWithGoogle: noop,
+  signInWithEmail: offResult, signUpWithEmail: offResult, sendPasswordReset: offResult, updatePassword: offResult,
+};
 const AuthContext = createContext<AuthValue>(OFF);
 
 export function toAuthUser(u: User | null | undefined): AuthUser | null {
@@ -35,12 +60,30 @@ export function toAuthUser(u: User | null | undefined): AuthUser | null {
   return { id: u.id, name, avatarUrl: /^https:\/\//.test(avatar) ? avatar : null };
 }
 
+const returnUrl = () => window.location.origin + window.location.pathname;
+
+/** Supabase hata kodlarını Türkçe, kullanıcıya gösterilecek metne çevirir. */
+export function authErrorText(e: { code?: string; message?: string; status?: number } | null | undefined): string {
+  const code = e?.code || '';
+  const msg = (e?.message || '').toLowerCase();
+  if (code === 'invalid_credentials' || msg.includes('invalid login credentials')) return 'E-posta ya da şifre hatalı.';
+  if (code === 'email_not_confirmed' || msg.includes('email not confirmed')) return 'E-posta adresini henüz doğrulamadın. Gelen kutundaki bağlantıya tıkla (spam klasörüne de bak).';
+  if (code === 'user_already_exists' || code === 'email_exists' || msg.includes('already registered')) return 'Bu e-posta ile zaten bir hesap var. Giriş yapmayı dene ya da şifreni sıfırla.';
+  if (code === 'weak_password' || msg.includes('password should')) return `Şifre çok zayıf. En az ${MIN_PASSWORD} karakter kullan; harf ve rakam karıştır.`;
+  if (code === 'same_password') return 'Yeni şifre eskisinden farklı olmalı.';
+  if (code === 'email_address_invalid' || msg.includes('invalid format') || (msg.includes('email address') && msg.includes('invalid'))) return 'Geçerli bir e-posta adresi gir.';
+  if (code === 'over_email_send_rate_limit' || code === 'over_request_rate_limit' || e?.status === 429) return 'Çok fazla deneme yapıldı. Biraz bekleyip tekrar dene.';
+  if (code === 'signup_disabled' || code === 'email_provider_disabled') return 'E-posta ile kayıt şu an kapalı.';
+  if (code === 'session_not_found' || code === 'session_expired' || msg.includes('auth session missing')) return 'Bağlantının süresi dolmuş. Şifre sıfırlama bağlantısını yeniden iste.';
+  return 'Bir sorun oluştu. Bağlantını kontrol edip tekrar dene.';
+}
+
 /** Google dönüşünden sonra adres çubuğunda kalan ?code=… / #access_token=… parçalarını temizler. */
 function cleanAuthParams() {
   try {
     const url = new URL(window.location.href);
     let changed = false;
-    for (const k of ['code', 'error', 'error_code', 'error_description', 'state']) if (url.searchParams.has(k)) { url.searchParams.delete(k); changed = true; }
+    for (const k of ['code', 'error', 'error_code', 'error_description', 'state', 'sb_flow_id', RECOVERY_PARAM]) if (url.searchParams.has(k)) { url.searchParams.delete(k); changed = true; }
     if (/access_token=|error_description=/.test(url.hash)) { url.hash = ''; changed = true; }
     if (changed) window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
   } catch { /* yoksay */ }
@@ -50,6 +93,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [ready, setReady] = useState(!supabaseEnabled);
   const [error, setError] = useState('');
+  const [dialog, setDialog] = useState<AuthView | null>(null);
 
   useEffect(() => {
     if (!supabaseEnabled) return;
@@ -59,8 +103,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const sb = await getSupabase();
       if (!alive) return;
       if (!sb) { setReady(true); return; }
-      const { data } = sb.auth.onAuthStateChange((_event, session) => {
+      const recoveryLink = new URL(window.location.href).searchParams.has(RECOVERY_PARAM);
+      const { data } = sb.auth.onAuthStateChange((event, session) => {
         if (!alive) return;
+        // Şifre sıfırlama bağlantısıyla gelindi: geçici oturum açık, yeni şifre iste
+        if (event === 'PASSWORD_RECOVERY') setDialog('recovery');
+        // Giriş tamamlandıysa giriş/kayıt penceresini kapat (yeni şifre penceresi kalsın)
+        if (event === 'SIGNED_IN') setDialog((d) => (d === 'recovery' ? d : null));
         setUser((prev) => {
           const next = toAuthUser(session?.user);
           return prev && next && prev.id === next.id && prev.name === next.name && prev.avatarUrl === next.avatarUrl ? prev : next;
@@ -72,35 +121,101 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (!alive) return;
         if (e) setError('Oturum açılamadı. Tekrar dene.');
         setUser(toAuthUser(s.session?.user));
+        if (recoveryLink && s.session) setDialog('recovery');
       } catch {
         if (alive) setError('Oturum açılamadı. Tekrar dene.');
       }
-      if (/[?&]error_description=|#.*error_description=/.test(window.location.href)) setError('Google ile giriş tamamlanamadı.');
+      if (/[?&]error_description=|#.*error_description=/.test(window.location.href)) {
+        setError(recoveryLink ? 'Şifre sıfırlama bağlantısı geçersiz ya da süresi dolmuş. Yeniden iste.' : 'Giriş tamamlanamadı. Tekrar dene.');
+        if (recoveryLink) setDialog('forgot');
+      }
       cleanAuthParams();
       if (alive) setReady(true);
     })();
     return () => { alive = false; unsub(); };
   }, []);
 
-  const signIn = useCallback(async () => {
+  const openDialog = useCallback((view: AuthView) => { setError(''); setDialog(view); }, []);
+  const closeDialog = useCallback(() => setDialog(null), []);
+  const signIn = useCallback(async (view: AuthView = 'signin') => { openDialog(view); }, [openDialog]);
+
+  const signInWithGoogle = useCallback(async () => {
     setError('');
     const sb = await getSupabase();
     if (!sb) { setError('Giriş şu an kullanılamıyor.'); return; }
-    const { error: e } = await sb.auth.signInWithOAuth({
-      provider: 'google',
-      options: { redirectTo: window.location.origin + window.location.pathname },
-    });
+    const { error: e } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: returnUrl() } });
     if (e) setError('Google ile giriş başlatılamadı.');
+  }, []);
+
+  const signInWithEmail = useCallback(async (email: string, password: string): Promise<AuthResult> => {
+    const sb = await getSupabase();
+    if (!sb) return offResult();
+    try {
+      const { data, error: e } = await sb.auth.signInWithPassword({ email: email.trim(), password });
+      if (e) return { ok: false, message: authErrorText(e) };
+      setUser(toAuthUser(data.user));
+      setDialog(null);
+      return { ok: true, message: '' };
+    } catch { return { ok: false, message: authErrorText(null) }; }
+  }, []);
+
+  const signUpWithEmail = useCallback(async (email: string, password: string, name: string): Promise<AuthResult> => {
+    const sb = await getSupabase();
+    if (!sb) return offResult();
+    const display = name.trim().replace(/\s+/g, ' ').slice(0, 40);
+    try {
+      const { data, error: e } = await sb.auth.signUp({
+        email: email.trim(),
+        password,
+        // handle_new_user tetikleyicisi profil adını full_name / name alanından alır
+        options: { data: { full_name: display, name: display }, emailRedirectTo: returnUrl() },
+      });
+      if (e) return { ok: false, message: authErrorText(e) };
+      // E-posta doğrulaması açıkken var olan bir adresle kayıt, kimliksiz sahte kullanıcı döndürür
+      if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        return { ok: false, message: authErrorText({ code: 'user_already_exists' }) };
+      }
+      if (data.session) {
+        setUser(toAuthUser(data.user));
+        setDialog(null);
+        return { ok: true, message: '' };
+      }
+      return { ok: true, message: `Doğrulama bağlantısını ${email.trim()} adresine gönderdik. Bağlantıya tıklayınca hesabın açılır ve giriş yapmış olursun.` };
+    } catch { return { ok: false, message: authErrorText(null) }; }
+  }, []);
+
+  const sendPasswordReset = useCallback(async (email: string): Promise<AuthResult> => {
+    const sb = await getSupabase();
+    if (!sb) return offResult();
+    try {
+      const { error: e } = await sb.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${returnUrl()}?${RECOVERY_PARAM}=yeni` });
+      if (e) return { ok: false, message: authErrorText(e) };
+      return { ok: true, message: `Bu adrese kayıtlı bir hesap varsa, şifre sıfırlama bağlantısını ${email.trim()} adresine gönderdik. Bağlantıyı bu cihazda ve bu tarayıcıda aç.` };
+    } catch { return { ok: false, message: authErrorText(null) }; }
+  }, []);
+
+  const updatePassword = useCallback(async (password: string): Promise<AuthResult> => {
+    const sb = await getSupabase();
+    if (!sb) return offResult();
+    try {
+      const { data, error: e } = await sb.auth.updateUser({ password });
+      if (e) return { ok: false, message: authErrorText(e) };
+      setUser(toAuthUser(data.user));
+      return { ok: true, message: 'Şifren güncellendi. Artık yeni şifrenle giriş yapabilirsin.' };
+    } catch { return { ok: false, message: authErrorText(null) }; }
   }, []);
 
   const signOut = useCallback(async () => {
     const sb = await getSupabase();
     if (!sb) return;
-    await sb.auth.signOut().catch(() => {});
+    // Yalnızca bu cihazdaki oturum kapanır; diğer cihazlardaki girişler sürer
+    await sb.auth.signOut({ scope: 'local' }).catch(() => {});
     setUser(null);
   }, []);
 
-  const value = useMemo<AuthValue>(() => (supabaseEnabled ? { enabled: true, ready, user, error, signIn, signOut } : OFF), [ready, user, error, signIn, signOut]);
+  const value = useMemo<AuthValue>(() => (supabaseEnabled
+    ? { enabled: true, ready, user, error, signIn, signOut, dialog, openDialog, closeDialog, signInWithGoogle, signInWithEmail, signUpWithEmail, sendPasswordReset, updatePassword }
+    : OFF), [ready, user, error, signIn, signOut, dialog, openDialog, closeDialog, signInWithGoogle, signInWithEmail, signUpWithEmail, sendPasswordReset, updatePassword]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
