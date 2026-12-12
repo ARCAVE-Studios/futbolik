@@ -3,11 +3,25 @@
  *
  * Arayüz yalnızca `DuelSession` arayüzünü bilir: durumu okur/abone olur ve oyuncu niyetlerini (seçim, tahmin) gönderir.
  *  - Yerel test modu (bugün): `LocalDuelSession` aynı cihazda iki oyuncuyu da barındırır; niyetler doğrudan motora gider.
- *  - Çevrimiçi (ileride): eşleşme sistemi geldiğinde aynı arayüzü uygulayan bir `RemoteDuelSession` yazılır. Ev sahibi
- *    (sunucu ya da oyunculardan biri) `reduce` ile durumu ilerletir ve her değişiklikte durumu (rev numarasıyla) yayınlar;
- *    istemci yalnızca kendi koltuğu (seat) adına niyet gönderir ve gelen durumu gösterir. Motor ve arayüz değişmez.
+ *  - Çevrimiçi (oda kodlu): `OnlineDuelSession` (src/lib/duel/online.ts) aynı arayüzü uygular. Odayı kuran oyuncu ev
+ *    sahibidir: `reduce` ile durumu ilerletir ve her değişiklikte durumu (rev numarasıyla) yayınlar; konuk yalnızca kendi
+ *    koltuğu adına niyet gönderir ve gelen durumu gösterir. Motor değişmez; arayüz `online` alanına bakarak ek bilgileri
+ *    (rakip bağlantısı, rövanş isteği) gösterir.
  */
 import { newDuel, reduce, type DuelIntent, type DuelMode, type DuelState, type DuelWorld } from './engine';
+import type { NetState } from './online';
+
+/** Yalnızca çevrimiçi oturumlarda bulunan ek denetimler */
+export interface OnlineControls {
+  getNet(): NetState;
+  subscribeNet(fn: (n: NetState) => void): () => void;
+  /** Maç bitince rövanş isteği (iki oyuncu da isteyince yeni maç başlar) */
+  rematch(): void;
+  /** Bağlantı koptuysa kanala yeniden bağlanmayı dener */
+  reconnect(): void;
+  /** Odadan bilerek çıkış (rakibe haber verilir) */
+  leave(): void;
+}
 
 export interface DuelSession {
   getState(): DuelState;
@@ -15,6 +29,8 @@ export interface DuelSession {
   send(intent: DuelIntent): void;
   /** Bu ekranın kontrol ettiği koltuklar (yerelde ikisi, çevrimiçinde biri) */
   readonly seats: (0 | 1)[];
+  /** Çevrimiçi oturumda dolu; yerelde yok */
+  readonly online?: OnlineControls;
   dispose(): void;
 }
 

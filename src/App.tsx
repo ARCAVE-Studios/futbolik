@@ -14,6 +14,8 @@ import { DailyScreen, ShareCard } from './components/Daily';
 import { HigherLower } from './components/HigherLower';
 import { Mystery } from './components/Mystery';
 import { Duel } from './components/Duel';
+import { takeOnlineIntent } from './components/OnlineDuel';
+import { supabaseEnabled } from './lib/supabase';
 import { CareerPath } from './components/CareerPath';
 import type { DuelMode } from './lib/duel/engine';
 import { DEFAULT_QUESTIONS } from './data/questions';
@@ -47,7 +49,9 @@ export default function App() {
   const [bank, setBank] = useState<Question[]>(loadQuestions);
   const [history, setHistory] = useState<GameRecord[]>(loadHistory);
   const [settings, setSettings] = useState<GameSettings>(loadSettings);
-  const [screen, setScreen] = useState<Screen>('start');
+  // Davet bağlantısı (?oda=KOD) ya da Google girişinden dönüş: doğrudan çevrimiçi düelloya git
+  const [onlineIntent, setOnlineIntent] = useState(() => (supabaseEnabled ? takeOnlineIntent() : null));
+  const [screen, setScreen] = useState<Screen>(onlineIntent ? 'duel' : 'start');
   const [game, setGame] = useState<Game | null>(null);
   const [quitOpen, setQuitOpen] = useState(false);
   const [hlActive, setHlActive] = useState(false);
@@ -63,6 +67,8 @@ export default function App() {
 
   useEffect(() => { window.scrollTo({ top: 0 }); }, [screen, game?.index, game?.phase]);
   useEffect(() => installTapSounds(), []);
+  // Davet/giriş isteği yalnızca bir kez kullanılır: düello ekranından çıkınca unutulur
+  useEffect(() => { if (screen !== 'duel' && onlineIntent) setOnlineIntent(null); }, [screen, onlineIntent]);
 
   const start = useCallback((s: GameSettings) => {
     setSettings(s);
@@ -142,7 +148,7 @@ export default function App() {
       <main className="screen" key={screen}>
         {screen === 'start' && <StartScreen bank={bank} initial={settings} history={history} onStart={start} onClearHistory={() => { clearHistory(); setHistory([]); }}
           onDaily={() => setScreen('daily')} dailyDone={daily.some((r) => r.date === today)} onHL={() => setScreen('hl')} onGF={() => setScreen('gf')} onKP={() => setScreen('kp')} onDuel={(m) => { setDuelMode(m); setScreen('duel'); }} />}
-        {screen === 'duel' && <Duel key={duelMode} mode={duelMode} defaultNames={settings.names} onActiveChange={setDuelActive} onHome={() => setScreen('start')} />}
+        {screen === 'duel' && <Duel key={duelMode} mode={duelMode} defaultNames={settings.names} startOnline={!!onlineIntent} joinCode={onlineIntent?.code} onActiveChange={setDuelActive} onHome={() => setScreen('start')} />}
         {screen === 'kp' && <CareerPath onActiveChange={setKpActive} />}
         {screen === 'gf' && <Mystery defaultName={settings.names[0]} onActiveChange={setGfActive} />}
         {screen === 'hl' && <HigherLower defaultName={settings.names[0]} onActiveChange={setHlActive} />}

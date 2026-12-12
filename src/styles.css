@@ -884,3 +884,32 @@ table.sk-lb{width:100%;border-collapse:separate;border-spacing:0 6px;font-varian
 .acct-menu p{margin:0}
 .acct-full{font-weight:700;overflow-wrap:anywhere}
 .lb-signin{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+
+/* ---------------- Online düello (oda kodu) ---------------- */
+.center{text-align:center}
+.duel-sub{font-size:18px;margin:8px 4px 0;color:var(--muted)}
+.duel-online-cta{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:14px;padding:14px 16px;border-radius:14px;background:linear-gradient(135deg,#e6f8f1,#eaf3fe);border:1px solid #12b88655}
+.duel-online-cta b{display:block;color:var(--green-ink);font-size:16px}.duel-online-cta span{font-size:14px;color:var(--muted)}
+.online-cards{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.online-card{display:flex;flex-direction:column;gap:12px;align-items:flex-start}
+.online-card h2{margin:0}.online-card .btn{align-self:stretch}
+.online-mode{width:100%}.online-mode button{flex:1}
+.online-code-input{width:100%;font-size:28px;font-weight:800;letter-spacing:.35em;text-align:center;text-transform:uppercase;padding:12px;border-radius:12px;border:2px solid var(--line);background:#f7fbfe;color:var(--ink)}
+.online-code-input:focus{outline:none;border-color:var(--green)}
+.online-room{text-align:center}
+.online-code{display:flex;justify-content:center;gap:8px;margin:18px 0}
+.online-code span{display:grid;place-items:center;width:54px;height:66px;border-radius:12px;background:#fff;border:2px solid var(--green);color:var(--green-ink);font-size:34px;font-weight:800;box-shadow:var(--shadow)}
+.online-status{margin:18px 0 6px;font-weight:600}
+.duel-wait{text-align:center;padding:28px 18px}
+.duel-wait .fx-loading{font-weight:700;font-size:18px}
+.duel-you{display:inline-block;margin:0 6px;padding:1px 8px;border-radius:999px;background:var(--green);color:#fff;font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;vertical-align:middle}
+.duel-opp-tries{margin:0;padding:10px 14px;border-radius:12px;background:#fff;border:1px solid var(--line);font-size:14px;color:var(--muted)}
+.duel-opp-tries.p1 b{color:var(--p1)}.duel-opp-tries.p2 b{color:var(--p2)}
+.duel-opp-ready{color:var(--green-ink);font-weight:600}
+.net-banner{position:sticky;top:8px;z-index:30;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px;padding:12px 16px;border-radius:14px;background:#fff7e6;border:1px solid var(--gold);color:var(--gold-ink);box-shadow:var(--shadow)}
+.net-banner p{margin:0}.net-banner.ended{background:#fdecec;border-color:var(--danger);color:#a1272b}
+@media (max-width:640px){
+  .online-cards{grid-template-columns:1fr}
+  .duel-online-cta{flex-direction:column;align-items:stretch}
+  .online-code span{width:46px;height:58px;font-size:28px}
+}

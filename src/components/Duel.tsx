@@ -3,7 +3,8 @@
  * GÖRSEL KURALI: futbolcu fotoğrafı, avatar, silüet, kulüp arması veya forma görseli YOKTUR; yalnızca tipografi ve renk.
  *
  * Bu bileşen yalnızca bir DuelSession'ı gösterir ve oyuncu niyetlerini ona iletir. Oyun kuralları src/lib/duel/engine.ts,
- * veri tabanı bağlantısı src/lib/duel/world.ts içindedir. Bugün oturum yerel (aynı cihazda iki oyuncu).
+ * veri tabanı bağlantısı src/lib/duel/world.ts içindedir. Oturum yerel (aynı cihazda iki oyuncu) ya da çevrimiçi (oda kodlu,
+ * src/components/OnlineDuel.tsx) olabilir; çevrimiçide bu ekran yalnızca kendi koltuğunun hamlelerini gösterir.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { confettiBurst, confettiParty, pulseClass, sfx } from '../lib/fx';
@@ -15,6 +16,9 @@ import { suggestionMeta } from '../lib/mysteryGuess';
 import { GUESS_MS, MODE_TITLE, PICK_MS, RESULT_MS, TARGET_SCORE, isDecided, type DuelMode, type DuelState, type Pick, type PickKind, type Seat } from '../lib/duel/engine';
 import { PoolWorld } from '../lib/duel/world';
 import { LocalDuelSession, type DuelSession } from '../lib/duel/local';
+import type { NetState } from '../lib/duel/online';
+import { supabaseEnabled } from '../lib/supabase';
+import { OnlineDuel } from './OnlineDuel';
 
 const NAMES_KEY = 'fsg.duel.v1';
 const loadNames = (fallback: [string, string]): [string, string] => {
@@ -23,7 +27,7 @@ const loadNames = (fallback: [string, string]): [string, string] => {
 };
 
 let worldCache: PoolWorld | null = null;
-const getWorld = () => (worldCache ||= new PoolWorld(getPool()));
+export const getWorld = () => (worldCache ||= new PoolWorld(getPool()));
 
 export const pickLabel = (p: Pick) => (p.kind === 'team' ? TEAM_BY_ID.get(p.value)?.name || p.value : p.value);
 const teamLeague = (id: string) => LEAGUES.find((l) => l.teams.some((t) => t.id === id));
@@ -31,7 +35,13 @@ const seatCls = (s: Seat) => (s === 0 ? 'p1' : 'p2');
 
 /* ------------------------------ Kök ------------------------------ */
 
-export function Duel({ mode, defaultNames, onActiveChange, onHome }: { mode: DuelMode; defaultNames: [string, string]; onActiveChange: (a: boolean) => void; onHome: () => void }) {
+export function Duel({ mode, defaultNames, joinCode, startOnline, onActiveChange, onHome }: { mode: DuelMode; defaultNames: [string, string]; joinCode?: string | null; startOnline?: boolean; onActiveChange: (a: boolean) => void; onHome: () => void }) {
+  const [online, setOnline] = useState((!!joinCode || !!startOnline) && supabaseEnabled);
+  if (online) return <OnlineDuel mode={mode} joinCode={joinCode || null} onActiveChange={onActiveChange} onHome={onHome} onLocal={() => setOnline(false)} />;
+  return <LocalDuel mode={mode} defaultNames={defaultNames} onActiveChange={onActiveChange} onHome={onHome} onOnline={() => setOnline(true)} />;
+}
+
+function LocalDuel({ mode, defaultNames, onActiveChange, onHome, onOnline }: { mode: DuelMode; defaultNames: [string, string]; onActiveChange: (a: boolean) => void; onHome: () => void; onOnline: () => void }) {
   const [session, setSession] = useState<DuelSession | null>(null);
   const [names, setNames] = useState<[string, string]>(() => loadNames(defaultNames));
   const [loading, setLoading] = useState(false);
@@ -48,13 +58,13 @@ export function Duel({ mode, defaultNames, onActiveChange, onHome }: { mode: Due
     setTimeout(() => { const w = getWorld(); setSession(new LocalDuelSession(mode, n, w)); setLoading(false); sfx.start(); }, 30);
   };
 
-  if (!session) return <DuelSetup mode={mode} names={names} loading={loading} onStart={start} />;
+  if (!session) return <DuelSetup mode={mode} names={names} loading={loading} onStart={start} onOnline={onOnline} />;
   return <DuelPlay key={String(session.getState().seed)} session={session} onReplay={() => { session.dispose(); setSession(null); start(names); }} onHome={() => { session.dispose(); setSession(null); onHome(); }} />;
 }
 
 /* ------------------------------ Kurulum ------------------------------ */
 
-function DuelSetup({ mode, names, loading, onStart }: { mode: DuelMode; names: [string, string]; loading: boolean; onStart: (n: [string, string]) => void }) {
+function DuelSetup({ mode, names, loading, onStart, onOnline }: { mode: DuelMode; names: [string, string]; loading: boolean; onStart: (n: [string, string]) => void; onOnline: () => void }) {
   const [n1, setN1] = useState(names[0]);
   const [n2, setN2] = useState(names[1]);
   const a = n1.trim() || 'Oyuncu 1', b = n2.trim() || 'Oyuncu 2';
@@ -67,8 +77,19 @@ function DuelSetup({ mode, names, loading, onStart }: { mode: DuelMode; names: [
         <p className="lede">{mode === 'teams'
           ? 'Oyuncular sırayla birer takım seçer. Sonra iki takımda da forma giymiş bir futbolcu aranır; doğru ismi ilk yazan puanı alır.'
           : 'Bir oyuncu takım, diğeri milliyet seçer. Sonra o takımda forma giymiş ve o ülkeyi temsil eden bir futbolcu aranır; doğru ismi ilk yazan puanı alır.'}</p>
-        <p className="duel-local" role="note"><b>Yerel test modu:</b> çevrimiçi eşleşme henüz yok. İki oyuncu aynı cihazda, aynı ekranda oynar; seçimler, cevaplar ve puanlar ayrı tutulur.</p>
+        {supabaseEnabled ? (
+          <div className="duel-online-cta">
+            <div>
+              <b>Arkadaşınla online oyna</b>
+              <span>Bir oda kur, 5 haneli kodu arkadaşına gönder; o kodla katılınca maç başlar. İkiniz de Google ile giriş yapmalısınız.</span>
+            </div>
+            <button type="button" className="btn primary" onClick={onOnline} data-testid="duel-online">Online oda</button>
+          </div>
+        ) : (
+          <p className="duel-local" role="note"><b>Aynı cihazda:</b> iki oyuncu aynı ekranda oynar; seçimler, cevaplar ve puanlar ayrı tutulur.</p>
+        )}
       </section>
+      {supabaseEnabled && <h2 className="duel-sub">Aynı cihazda iki kişi</h2>}
       <form className="panel setup" onSubmit={(e) => { e.preventDefault(); if (!same && !loading) onStart([a, b]); }}>
         <div className="players">
           <div className="field"><label htmlFor="d1">1. oyuncu</label><input id="d1" className="p1" value={n1} maxLength={18} onChange={(e) => setN1(e.target.value)} placeholder="Oyuncu 1" /></div>
@@ -110,37 +131,49 @@ function useNow(ms = 200): number {
   return n;
 }
 
-function DuelPlay({ session, onReplay, onHome }: { session: DuelSession; onReplay: () => void; onHome: () => void }) {
+/** Çevrimiçi oturumun bağlantı durumu (yerelde null) */
+export function useNet(session: DuelSession): NetState | null {
+  const o = session.online;
+  const [n, setN] = useState<NetState | null>(o ? o.getNet() : null);
+  useEffect(() => (o ? o.subscribeNet(setN) : undefined), [o]);
+  return n;
+}
+
+export function DuelPlay({ session, onReplay, onHome, banner }: { session: DuelSession; onReplay: () => void; onHome: () => void; banner?: React.ReactNode }) {
   const s = useSession(session);
+  const net = useNet(session);
   const now = useNow();
   useEffect(() => { window.scrollTo({ top: 0 }); }, [s.round, s.phase === 'over']);
-  if (s.phase === 'over') return <DuelOver s={s} onReplay={onReplay} onHome={onHome} />;
+  if (s.phase === 'over') return <>{banner}<DuelOver s={s} net={net} me={session.seats.length === 1 ? session.seats[0] : null} onReplay={onReplay} onHome={onHome} /></>;
   return (
     <div className={`duel duel-play phase-${s.phase}`} data-testid="duel-play" data-phase={s.phase}>
-      <DuelBoard s={s} />
+      {banner}
+      <DuelBoard s={s} me={session.seats.length === 1 ? session.seats[0] : null} />
       {s.phase === 'pick' && <PickStage s={s} now={now} session={session} />}
       {s.phase === 'guess' && <GuessStage s={s} now={now} session={session} />}
-      {s.phase === 'result' && <ResultStage s={s} now={now} session={session} />}
+      {s.phase === 'result' && <ResultStage s={s} now={now} session={session} net={net} />}
     </div>
   );
 }
 
-function DuelBoard({ s }: { s: DuelState }) {
+function DuelBoard({ s, me }: { s: DuelState; me: Seat | null }) {
+  const you = (seat: Seat) => (me === seat ? <span className="duel-you">sen</span> : null);
   return (
     <div className="scoreboard duel-board" aria-label="Skor tabelası">
-      <div className="sb-team sb-left"><span className="sb-name">{s.names[0]}</span></div>
+      <div className="sb-team sb-left"><span className="sb-name">{s.names[0]}</span>{you(0)}</div>
       <div className="sb-center">
         <div className="sb-digits" data-testid="duel-score"><Digit v={s.scores[0]} /><span className="sb-sep">-</span><Digit v={s.scores[1]} /></div>
         <div className="sb-round">Raunt {s.round} · İlk {TARGET_SCORE} puan kazanır</div>
       </div>
-      <div className="sb-team sb-right"><span className="sb-name">{s.names[1]}</span></div>
+      <div className="sb-team sb-right">{you(1)}<span className="sb-name">{s.names[1]}</span></div>
     </div>
   );
 }
 
 function Countdown({ deadline, total, now, label }: { deadline: number; total: number; now: number; label: string }) {
   const left = Math.max(0, deadline - now);
-  const sec = Math.ceil(left / 1000);
+  // Ekran saati en fazla 200 ms gecikmeli güncellendiği için 31 görünmesin
+  const sec = Math.min(Math.ceil(left / 1000), Math.round(total / 1000));
   const pct = Math.max(0, Math.min(100, (left / total) * 100));
   const prevSec = useRef(sec);
   useEffect(() => {
@@ -175,6 +208,7 @@ function PickStage({ s, now, session }: { s: DuelState; now: number; session: Du
   const world = getWorld();
   const valid = useMemo(() => new Set(world.options(turn.kind, s.picks)), [world, turn.kind, s.picks]);
   const choose = (v: string) => session.send({ type: 'pick', seat: turn.seat, value: v });
+  const mine = session.seats.includes(turn.seat);
   return (
     <>
       <section className={`panel duel-turn ${seatCls(turn.seat)}`}>
@@ -187,7 +221,12 @@ function PickStage({ s, now, session }: { s: DuelState; now: number; session: Du
         </div>
         {s.picks.length > 0 && <PickChips s={s} />}
       </section>
-      {turn.kind === 'team' ? <TeamPicker key={s.round + ':' + s.picks.length} valid={valid} taken={s.picks} onPick={choose} /> : <NationPicker key={s.round} valid={valid} onPick={choose} />}
+      {!mine ? (
+        <section className="panel duel-wait" data-testid="duel-wait-pick">
+          <span className="fx-loading">Rakibin {turn.kind === 'team' ? 'takımını' : 'milliyetini'} seçiyor…</span>
+          <p className="hint">Süre dolarsa sistem onun adına rastgele seçer. Senin sıran {s.queue.some((q) => session.seats.includes(q.seat)) ? 'hemen sonra' : 'tahmin aşamasında'}.</p>
+        </section>
+      ) : turn.kind === 'team' ? <TeamPicker key={s.round + ':' + s.picks.length} valid={valid} taken={s.picks} onPick={choose} /> : <NationPicker key={s.round} valid={valid} onPick={choose} />}
     </>
   );
 }
@@ -268,7 +307,18 @@ function GuessStage({ s, now, session }: { s: DuelState; now: number; session: D
       <div className="duel-guessers">
         {session.seats.map((seat) => <GuessBox key={`${s.round}-${seat}`} seat={seat} s={s} session={session} />)}
       </div>
+      {session.seats.length === 1 && <OpponentTries s={s} seat={session.seats[0] === 0 ? 1 : 0} />}
     </>
+  );
+}
+
+/** Çevrimiçi: rakibin yanlış denemeleri (yalnızca sayısı ve adları; doğruyu bulunca raunt zaten biter) */
+function OpponentTries({ s, seat }: { s: DuelState; seat: Seat }) {
+  const tries = s.guesses.filter((g) => g.seat === seat);
+  return (
+    <p className={`duel-opp-tries ${seatCls(seat)}`} aria-live="polite" data-testid="duel-opp-tries">
+      {tries.length ? <><b>{s.names[seat]}</b> {tries.length} kez denedi: {tries.map((g) => g.text).join(', ')}</> : <><b>{s.names[seat]}</b> henüz cevap vermedi.</>}
+    </p>
   );
 }
 
@@ -339,7 +389,7 @@ function GuessBox({ seat, s, session }: { seat: Seat; s: DuelState; session: Due
 
 /* ---- Raunt sonucu ---- */
 
-function ResultStage({ s, now, session }: { s: DuelState; now: number; session: DuelSession }) {
+function ResultStage({ s, now, session, net }: { s: DuelState; now: number; session: DuelSession; net: NetState | null }) {
   const r = s.last!;
   const decided = isDecided(s);
   const sec = Math.max(0, Math.ceil((s.deadline - now) / 1000));
@@ -366,28 +416,51 @@ function ResultStage({ s, now, session }: { s: DuelState; now: number; session: 
           <p className="muted">Doğru cevaplardan bazıları: <b>{r.examples.join(', ')}</b>{r.answerCount > r.examples.length ? ` (toplam ${r.answerCount} futbolcu)` : ''}</p>
         </>
       )}
-      <button ref={btn} className="btn primary big" onClick={() => session.send({ type: 'next' })} data-testid="duel-next">
-        {decided ? 'Maç sonucunu gör' : 'Sonraki raunt'} <span className="duel-auto">({sec} sn)</span>
-      </button>
-      <p className="hint">{decided ? 'Maç bitti.' : `Sonraki rauntta ${s.mode === 'teams' ? 'ilk takımı' : 'takımı'} ${s.names[s.round % 2 === 0 ? 0 : 1]} seçecek.`} Sonraki ekran {RESULT_MS / 1000} saniyede kendiliğinden açılır.</p>
+      {(() => {
+        const me = net ? net.seat : null;
+        const waiting = net && me !== null && net.ready[me] && !net.ready[me === 0 ? 1 : 0];
+        const oppReady = net && me !== null && !net.ready[me] && net.ready[me === 0 ? 1 : 0];
+        return (
+          <>
+            <button ref={btn} className="btn primary big" disabled={!!waiting} onClick={() => session.send({ type: 'next' })} data-testid="duel-next">
+              {waiting ? 'Rakip bekleniyor…' : decided ? 'Maç sonucunu gör' : 'Sonraki raunt'} <span className="duel-auto">({sec} sn)</span>
+            </button>
+            {oppReady && <p className="hint duel-opp-ready">Rakibin hazır.</p>}
+          </>
+        );
+      })()}
+      <p className="hint">{net ? 'İkiniz de hazır olunca ya da süre dolunca devam edilir. ' : ''}{decided ? 'Maç bitti.' : `Sonraki rauntta ${s.mode === 'teams' ? 'ilk takımı' : 'takımı'} ${s.names[s.round % 2 === 0 ? 0 : 1]} seçecek.`} Sonraki ekran {RESULT_MS / 1000} saniyede kendiliğinden açılır.</p>
     </section>
   );
 }
 
 /* ---- Maç sonu ---- */
 
-function DuelOver({ s, onReplay, onHome }: { s: DuelState; onReplay: () => void; onHome: () => void }) {
-  useEffect(() => { sfx.win(); if (s.winner !== null) { const t = setTimeout(confettiParty, 250); return () => clearTimeout(t); } }, []); // eslint-disable-line react-hooks/exhaustive-deps
+function DuelOver({ s, net, me, onReplay, onHome }: { s: DuelState; net: NetState | null; me: Seat | null; onReplay: () => void; onHome: () => void }) {
+  const lost = me !== null && s.winner !== null && s.winner !== me;
+  useEffect(() => {
+    if (lost) { sfx.wrong(); return; }
+    sfx.win();
+    if (s.winner !== null) { const t = setTimeout(confettiParty, 250); return () => clearTimeout(t); }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const opp: Seat | null = me === null ? null : me === 0 ? 1 : 0;
+  const iAsked = !!net && me !== null && net.rematch[me];
+  const oppAsked = !!net && opp !== null && net.rematch[opp];
+  const oppGone = !!net && (net.ended !== null || (net.opponent !== null && !net.opponent.present));
   return (
     <div className="duel duel-over" data-testid="duel-over">
       <section className={`panel duel-win ${s.winner === null ? '' : seatCls(s.winner)}`}>
         <p className="kicker">{MODE_TITLE[s.mode]} · Maç sonu</p>
-        <h1 data-testid="duel-winner">{s.winner === null ? 'Berabere' : `${s.names[s.winner]} kazandı!`}</h1>
+        <h1 data-testid="duel-winner">{s.winner === null ? 'Berabere' : me === s.winner ? 'Kazandın!' : `${s.names[s.winner]} kazandı!`}</h1>
         <div className="duel-final"><span className="p1">{s.names[0]}</span><b>{s.scores[0]} - {s.scores[1]}</b><span className="p2">{s.names[1]}</span></div>
         <div className="row center wrap">
-          <button className="btn primary big" onClick={onReplay} data-testid="duel-replay">Rövanş</button>
-          <button className="btn ghost big" onClick={onHome}>Ana ekran</button>
+          <button className="btn primary big" onClick={onReplay} disabled={iAsked || (net !== null && oppGone)} data-testid="duel-replay">
+            {iAsked ? 'Rövanş isteği gönderildi…' : oppAsked ? 'Rövanşı kabul et' : 'Rövanş'}
+          </button>
+          <button className="btn ghost big" onClick={onHome}>{net ? 'Odadan çık' : 'Ana ekran'}</button>
         </div>
+        {net && !oppGone && (iAsked || oppAsked) && <p className="hint" data-testid="duel-rematch-note">{iAsked ? `${opp !== null ? s.names[opp] : 'Rakibin'} kabul edince yeni maç başlar.` : `${opp !== null ? s.names[opp] : 'Rakibin'} rövanş istiyor.`}</p>}
+        {net && oppGone && <p className="hint">Rakibin odadan ayrıldı; rövanş için yeni oda kurun.</p>}
       </section>
       <section className="panel">
         <h2>Rauntlar</h2>
