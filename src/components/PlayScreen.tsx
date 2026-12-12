@@ -57,9 +57,10 @@ function useCountUp(target: number, ms = 1100) {
 
 function decimalsOf(n: number) { const s = String(n); return s.includes('.') ? s.split('.')[1].length : 0; }
 
-function NumberLine({ r, names }: { r: RoundResult; names: [string, string] }) {
+function NumberLine({ r, names, missed }: { r: RoundResult; names: [string, string]; missed?: [boolean, boolean] }) {
   const a = r.question.answer;
-  const vals = [a, r.guesses[0].value, r.guesses[1].value];
+  const has = (p: 0 | 1) => !missed?.[p];
+  const vals = [a, ...([0, 1] as const).filter(has).map((p) => r.guesses[p].value)];
   let lo = Math.min(...vals), hi = Math.max(...vals);
   const pad = (hi - lo) * 0.12 || Math.max(1, Math.abs(a) * 0.1);
   lo -= pad; hi += pad;
@@ -67,16 +68,20 @@ function NumberLine({ r, names }: { r: RoundResult; names: [string, string] }) {
   return (
     <div className="nline" aria-hidden="true">
       <div className="nline-track" />
-      <div className="nline-err p1" style={{ left: pos(Math.min(a, r.guesses[0].value)), width: `calc(${pos(Math.max(a, r.guesses[0].value))} - ${pos(Math.min(a, r.guesses[0].value))})` }} />
-      <div className="nline-err p2" style={{ left: pos(Math.min(a, r.guesses[1].value)), width: `calc(${pos(Math.max(a, r.guesses[1].value))} - ${pos(Math.min(a, r.guesses[1].value))})` }} />
+      {has(0) && <div className="nline-err p1" style={{ left: pos(Math.min(a, r.guesses[0].value)), width: `calc(${pos(Math.max(a, r.guesses[0].value))} - ${pos(Math.min(a, r.guesses[0].value))})` }} />}
+      {has(1) && <div className="nline-err p2" style={{ left: pos(Math.min(a, r.guesses[1].value)), width: `calc(${pos(Math.max(a, r.guesses[1].value))} - ${pos(Math.min(a, r.guesses[1].value))})` }} />}
       <div className="nmark ans" style={{ left: pos(a) }}><span>Doğru</span></div>
-      <div className="nmark p1" style={{ left: pos(r.guesses[0].value) }}><span>{names[0]}</span></div>
-      <div className="nmark p2" style={{ left: pos(r.guesses[1].value) }}><span>{names[1]}</span></div>
+      {has(0) && <div className="nmark p1" style={{ left: pos(r.guesses[0].value) }}><span>{names[0]}</span></div>}
+      {has(1) && <div className="nmark p2" style={{ left: pos(r.guesses[1].value) }}><span>{names[1]}</span></div>}
     </div>
   );
 }
 
-export function Reveal({ r, names, isLast, onNext }: { r: RoundResult; names: [string, string]; isLast: boolean; onNext: () => void }) {
+/**
+ * Cevabın açıklandığı ekran. Çevrimiçi oyunda (src/components/OnlineQuiz.tsx) `missed` süresi dolup tahmin girmeyen
+ * oyuncuyu, `footer` da "Sonraki soru" düğmesinin yerine geçen hazır/bekleme alanını verir.
+ */
+export function Reveal({ r, names, isLast, onNext, missed, footer }: { r: RoundResult; names: [string, string]; isLast: boolean; onNext: () => void; missed?: [boolean, boolean]; footer?: React.ReactNode }) {
   const q = r.question;
   const shown = useCountUp(q.answer);
   const dec = decimalsOf(q.answer);
@@ -100,8 +105,12 @@ export function Reveal({ r, names, isLast, onNext }: { r: RoundResult; names: [s
   const bothExact = r.guesses[0].error === 0 && r.guesses[1].error === 0;
   const verdict = bothExact
     ? 'İkiniz de tam isabet! İkinize de +2 puan.'
+    : missed?.[0] && missed?.[1]
+      ? 'Süre doldu, ikiniz de tahmin girmediniz. Kimse puan almadı.'
     : r.winner === null
       ? 'Uzaklıklar eşit: raund berabere, kimse puan almadı.'
+      : missed?.[r.winner === 0 ? 1 : 0] && r.guesses[r.winner].error !== 0
+        ? `${names[r.winner === 0 ? 1 : 0]} süresinde tahmin girmedi; ${names[r.winner]} +1 aldı.`
       : r.guesses[r.winner].error === 0
         ? `${names[r.winner]} tam isabet yaptı (+2)`
         : `${names[r.winner]} daha yakın tahmin etti (+1)`;
@@ -113,7 +122,7 @@ export function Reveal({ r, names, isLast, onNext }: { r: RoundResult; names: [s
       </div>
 
       <div className={`after${settled ? ' in' : ''}`}>
-        <NumberLine r={r} names={names} />
+        <NumberLine r={r} names={names} missed={missed} />
         <div className="guesses" ref={guessesRef}>
           {([0, 1] as const).map((p) => {
             const g = r.guesses[p];
@@ -123,8 +132,14 @@ export function Reveal({ r, names, isLast, onNext }: { r: RoundResult; names: [s
               <div key={p} className={`gcard p${p + 1}${win ? ' win' : ''}${exact ? ' exact' : ''}`}>
                 {exact && <div className="burst" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} style={{ ['--i' as string]: i } as React.CSSProperties} />)}</div>}
                 <div className="gname">{names[p]}{win && <span className="wtag">Kazandı</span>}{r.winner === null && <span className="wtag tie">Berabere</span>}<span className={`ptag${r.points[p] ? ' on' : ''}`}>+{r.points[p]}</span></div>
-                <div className="gval"><span className="nowrap">{formatNumber(g.value, 4)}</span> <small>{q.unit}</small></div>
-                <div className="gerr">{exact ? <b className="exact-text">TAM İSABET</b> : <>Fark: <b className="nowrap">{formatNumber(g.error, 4)} {q.unit}</b></>}</div>
+                {missed?.[p] ? (
+                  <><div className="gval missed">Tahmin yok</div><div className="gerr">Süre doldu</div></>
+                ) : (
+                  <>
+                    <div className="gval"><span className="nowrap">{formatNumber(g.value, 4)}</span> <small>{q.unit}</small></div>
+                    <div className="gerr">{exact ? <b className="exact-text">TAM İSABET</b> : <>Fark: <b className="nowrap">{formatNumber(g.error, 4)} {q.unit}</b></>}</div>
+                  </>
+                )}
               </div>
             );
           })}
@@ -139,7 +154,7 @@ export function Reveal({ r, names, isLast, onNext }: { r: RoundResult; names: [s
             <span className="muted">Veri tarihi: {q.validAsOf}</span>
           </p>
         </div>
-        <button className="btn primary big" onClick={onNext} autoFocus>{isLast ? 'Sonuçları gör' : 'Sonraki soru'}</button>
+        {footer ?? <button className="btn primary big" onClick={onNext} autoFocus>{isLast ? 'Sonuçları gör' : 'Sonraki soru'}</button>}
       </div>
     </div>
   );

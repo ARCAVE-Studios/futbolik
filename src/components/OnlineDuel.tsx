@@ -1,5 +1,6 @@
 /**
- * Oda kodlu çevrimiçi düello: lobi (oda kur / koda katıl), bekleme odası ve oyun ekranı.
+ * Oda kodlu çevrimiçi oyun: lobi (oda kur / koda katıl), bekleme odası ve oyun ekranı.
+ * Modlar: iki düello modu ve "Yakın Olan Kazanır" (oda modu 'yakin', oyun ekranı src/components/OnlineQuiz.tsx).
  * Yalnızca web derlemesinde (__SUPABASE__) görünür; iki oyuncu da Google ile giriş yapmış olmalı.
  *
  * Oyun ekranı yerel düelloyla aynıdır (DuelPlay); farkı oturumun OnlineDuelSession olmasıdır.
@@ -8,24 +9,34 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { sfx } from '../lib/fx';
-import { MODE_TITLE, TARGET_SCORE, type DuelMode } from '../lib/duel/engine';
-import { OnlineDuelSession, normalizeRoomCode, RECONNECT_MS, ROOM_CODE_LEN, type NetState } from '../lib/duel/online';
+import { MODE_TITLE, TARGET_SCORE } from '../lib/duel/engine';
+import { OnlineDuelSession, normalizeRoomCode, RECONNECT_MS, ROOM_CODE_LEN, ROOM_MODES, type NetState, type RoomMode } from '../lib/duel/online';
+import { OnlineQuizSession, quizBankVersion } from '../lib/quiz/online';
+import { QUIZ_DEFAULT_ROUNDS, QUIZ_GUESS_MS, QUIZ_ROUND_OPTIONS } from '../lib/quiz/engine';
+import { DEFAULT_QUESTIONS } from '../data/questions';
 import { createRoom, joinRoom, leaveRoom, openTransport, ROOM_ERROR_TEXT, RoomError, type RoomInfo } from '../lib/duel/room';
 import { POOL_INFO } from '../data/players/pool';
 import { ALL_TEAMS } from '../data/leagues';
 import { NATIONS } from '../data/nations';
 import { DuelPlay, getWorld } from './Duel';
+import { QuizPlay } from './OnlineQuiz';
+
+export const ROOM_MODE_TITLE: Record<RoomMode, string> = { ...MODE_TITLE, yakin: 'Yakın Olan Kazanır' };
+const isQuiz = (m: RoomMode) => m === 'yakin';
 
 /** İki oyuncunun aynı veri tabanıyla oynadığını doğrulamak için (eski önbellekli sürüm ile yeni sürüm eşleşmesin) */
 const DATA_VERSION = `${POOL_INFO.asOf}:${POOL_INFO.players}:${ALL_TEAMS.length}:${NATIONS.length}`;
 /** Google girişi sayfayı yeniden yüklediği için katılınacak kod burada bekletilir */
 const PENDING_KEY = 'fsg.duel.pending';
+/** Online "Yakın Olan Kazanır" için soru bankası sürümü (iki tarafta aynı yerleşik sorular olmalı) */
+const QUIZ_VERSION = quizBankVersion(DEFAULT_QUESTIONS);
+const ROUNDS_KEY = 'fsg.quizroom.rounds';
 
 /**
  * Açılışta: adres çubuğundaki ?oda=KOD ya da girişten önce bekletilen istek.
  * null = çevrimiçi düelloya gidilmez; { code: null } = online lobiyi aç; { code } = o odaya gir.
  */
-export function takeOnlineIntent(): { code: string | null } | null {
+export function takeOnlineIntent(): { code: string | null; mode?: RoomMode } | null {
   let pending: string | null = null;
   try { pending = sessionStorage.getItem(PENDING_KEY); sessionStorage.removeItem(PENDING_KEY); } catch { /* yoksay */ }
   let fromUrl: string | null = null;
@@ -33,7 +44,10 @@ export function takeOnlineIntent(): { code: string | null } | null {
   const code = normalizeRoomCode(fromUrl) || normalizeRoomCode(pending);
   if (code) return { code };
   if (fromUrl) setRoomInUrl(null);
-  return pending ? { code: null } : null;
+  if (!pending) return null;
+  // Girişten önce lobide seçili olan mod ("MENU:yakin")
+  const m = pending.split(':')[1] as RoomMode | undefined;
+  return { code: null, mode: m && ROOM_MODES.includes(m) ? m : undefined };
 }
 
 function setRoomInUrl(code: string | null) {
@@ -46,15 +60,22 @@ function setRoomInUrl(code: string | null) {
 
 export const inviteLink = (code: string) => `${window.location.origin}${window.location.pathname}?oda=${code}`;
 
-type Phase = { k: 'menu' } | { k: 'busy'; msg: string } | { k: 'room'; info: RoomInfo; session: OnlineDuelSession };
+type RoomSession = OnlineDuelSession | OnlineQuizSession;
+type Phase = { k: 'menu' } | { k: 'busy'; msg: string } | { k: 'room'; info: RoomInfo; session: RoomSession };
+
+function loadRounds(): number {
+  try { const n = Number(localStorage.getItem(ROUNDS_KEY)); if ((QUIZ_ROUND_OPTIONS as readonly number[]).includes(n)) return n; } catch { /* yoksay */ }
+  return QUIZ_DEFAULT_ROUNDS;
+}
 
 export function OnlineDuel({ mode, joinCode, onActiveChange, onHome, onLocal }: {
-  mode: DuelMode; joinCode: string | null; onActiveChange: (a: boolean) => void; onHome: () => void; onLocal: () => void;
+  mode: RoomMode; joinCode: string | null; onActiveChange: (a: boolean) => void; onHome: () => void; onLocal: (m: RoomMode) => void;
 }) {
   const auth = useAuth();
   const [phase, setPhase] = useState<Phase>({ k: 'menu' });
   const [error, setError] = useState('');
-  const [roomMode, setRoomMode] = useState<DuelMode>(mode);
+  const [roomMode, setRoomMode] = useState<RoomMode>(mode);
+  const [rounds, setRounds] = useState(loadRounds);
   const autoJoined = useRef(false);
 
   const session = phase.k === 'room' ? phase.session : null;
@@ -72,19 +93,19 @@ export function OnlineDuel({ mode, joinCode, onActiveChange, onHome, onLocal }: 
     return () => { s.leave(); void leaveRoom(info.code); setRoomInUrl(null); };
   }, [phase]);
 
-  const enter = useCallback(async (how: { create: DuelMode } | { join: string }) => {
+  const enter = useCallback(async (how: { create: RoomMode } | { join: string }) => {
     if (!auth.user) return;
     setError('');
     setPhase({ k: 'busy', msg: 'create' in how ? 'Oda kuruluyor…' : 'Odaya giriliyor…' });
     try {
       // Futbolcu havuzu ilk kez açılırken arayüz donmasın diye bir kare bekle
       await new Promise((r) => setTimeout(r, 30));
-      const world = getWorld();
       const info = 'create' in how ? await createRoom(how.create) : await joinRoom(how.join);
       const transport = await openTransport(info.code, auth.user.id);
-      const session = new OnlineDuelSession({
-        role: info.role, code: info.code, mode: info.mode, selfName: auth.user.name, transport, world, version: DATA_VERSION,
-      });
+      const base = { role: info.role, code: info.code, selfName: auth.user.name, transport };
+      const session: RoomSession = info.mode === 'yakin'
+        ? new OnlineQuizSession({ ...base, questions: DEFAULT_QUESTIONS, rounds, version: QUIZ_VERSION })
+        : new OnlineDuelSession({ ...base, mode: info.mode, world: getWorld(), version: DATA_VERSION });
       setRoomInUrl(info.code);
       setPhase({ k: 'room', info, session });
     } catch (e) {
@@ -93,7 +114,7 @@ export function OnlineDuel({ mode, joinCode, onActiveChange, onHome, onLocal }: 
       setPhase({ k: 'menu' });
       if ('join' in how) setRoomInUrl(null);
     }
-  }, [auth.user]);
+  }, [auth.user, rounds]);
 
   // Davet bağlantısıyla gelindiyse giriş yapılınca odaya otomatik gir
   useEffect(() => {
@@ -106,7 +127,7 @@ export function OnlineDuel({ mode, joinCode, onActiveChange, onHome, onLocal }: 
   const goHome = () => { setPhase({ k: 'menu' }); onHome(); };
 
   if (!auth.enabled) {
-    return <div className="duel"><section className="panel"><p>{ROOM_ERROR_TEXT.unavailable}</p><button className="btn ghost" onClick={onLocal}>Aynı cihazda oyna</button></section></div>;
+    return <div className="duel"><section className="panel"><p>{ROOM_ERROR_TEXT.unavailable}</p><button className="btn ghost" onClick={() => onLocal(roomMode)}>Aynı cihazda oyna</button></section></div>;
   }
   if (!auth.ready) return <div className="duel"><section className="panel duel-wait"><span className="fx-loading">Oturum kontrol ediliyor…</span></section></div>;
 
@@ -114,16 +135,16 @@ export function OnlineDuel({ mode, joinCode, onActiveChange, onHome, onLocal }: 
     return (
       <div className="duel online-lobby">
         <section className="panel duel-intro">
-          <p className="kicker">Online düello · Oda kodu ile</p>
+          <p className="kicker">Online oda · Oda kodu ile{joinCode ? '' : ` · ${ROOM_MODE_TITLE[roomMode]}`}</p>
           <h1>Arkadaşınla online oyna</h1>
           <p className="lede">Online odalar için Google ile giriş yapman gerekiyor. Giriş yaptıktan sonra bu ekrana geri dönersin{joinCode ? <> ve <b>{joinCode}</b> odasına otomatik girersin</> : null}.</p>
           {auth.error && <p className="err">{auth.error}</p>}
           <div className="row wrap">
             <button className="btn primary big" data-testid="online-signin" onClick={() => {
-              try { if (joinCode) sessionStorage.setItem(PENDING_KEY, joinCode); else sessionStorage.setItem(PENDING_KEY, 'MENU'); } catch { /* yoksay */ }
+              try { if (joinCode) sessionStorage.setItem(PENDING_KEY, joinCode); else sessionStorage.setItem(PENDING_KEY, `MENU:${roomMode}`); } catch { /* yoksay */ }
               void auth.signIn();
             }}>Google ile giriş yap</button>
-            <button className="btn ghost big" onClick={onLocal}>Aynı cihazda oyna</button>
+            <button className="btn ghost big" onClick={() => onLocal(roomMode)}>Aynı cihazda oyna</button>
           </div>
         </section>
       </div>
@@ -135,18 +156,18 @@ export function OnlineDuel({ mode, joinCode, onActiveChange, onHome, onLocal }: 
   if (phase.k === 'room') {
     const { session: s, info } = phase;
     if (!started || !net) return <WaitingRoom info={info} net={net} onLeave={leave} />;
-    return (
-      <DuelPlay key={net.game} session={s} onReplay={() => s.rematch()} onHome={goHome}
-        banner={<NetBanner net={net} onReconnect={() => s.reconnect()} onLeave={goHome} />} />
-    );
+    const banner = <NetBanner net={net} onReconnect={() => s.reconnect()} onLeave={goHome} />;
+    if (s instanceof OnlineQuizSession) return <QuizPlay key={net.game} session={s} onReplay={() => s.rematch()} onHome={goHome} banner={banner} />;
+    return <DuelPlay key={net.game} session={s} onReplay={() => s.rematch()} onHome={goHome} banner={banner} />;
   }
 
   return (
     <div className="duel online-lobby">
       <section className="panel duel-intro">
-        <p className="kicker">Online düello · Oda kodu ile · İlk {TARGET_SCORE} puan kazanır</p>
+        <p className="kicker">Online oda · Oda kodu ile · {isQuiz(roomMode) ? 'Tam isabet 2, en yakın tahmin 1 puan' : `İlk ${TARGET_SCORE} puan kazanır`}</p>
         <h1>Arkadaşınla online oyna</h1>
         <p className="lede">Bir oda kur ve kodu arkadaşına gönder ya da arkadaşının verdiği kodla odaya katıl. Rastgele eşleşme yok: yalnızca kodu bilen arkadaşın girebilir.</p>
+        {isQuiz(roomMode) && <p className="muted">Yakın Olan Kazanır: ikiniz aynı soruyu kendi cihazınızda aynı anda cevaplarsınız; rakibin tahmini cevapla birlikte açıklanır. Her soru için {QUIZ_GUESS_MS / 1000} saniye var.</p>}
         <p className="muted">Giriş yapan: <b>{auth.user.name}</b> · Rakibin bu adı görür.</p>
       </section>
       {error && <p className="err panel" role="alert" data-testid="online-error">{error}</p>}
@@ -154,16 +175,24 @@ export function OnlineDuel({ mode, joinCode, onActiveChange, onHome, onLocal }: 
         <section className="panel online-card">
           <h2>Oda kur</h2>
           <div className="seg sm online-mode" role="radiogroup" aria-label="Oyun modu">
-            {(['teams', 'teamNat'] as DuelMode[]).map((m) => (
-              <button key={m} type="button" role="radio" aria-checked={roomMode === m} className={roomMode === m ? 'on' : ''} onClick={() => setRoomMode(m)}>{MODE_TITLE[m]}</button>
+            {ROOM_MODES.map((m) => (
+              <button key={m} type="button" role="radio" aria-checked={roomMode === m} className={roomMode === m ? 'on' : ''} onClick={() => setRoomMode(m)} data-testid={`online-mode-${m}`}>{ROOM_MODE_TITLE[m]}</button>
             ))}
           </div>
+          {isQuiz(roomMode) && (
+            <div className="seg sm online-mode" role="radiogroup" aria-label="Soru sayısı">
+              {QUIZ_ROUND_OPTIONS.map((n) => (
+                <button key={n} type="button" role="radio" aria-checked={rounds === n} className={rounds === n ? 'on' : ''} data-testid={`online-rounds-${n}`}
+                  onClick={() => { setRounds(n); try { localStorage.setItem(ROUNDS_KEY, String(n)); } catch { /* yoksay */ } }}>{n} soru</button>
+              ))}
+            </div>
+          )}
           <p className="muted">Odayı kuran 1. oyuncu olur; rakibin 2. oyuncu.</p>
           <button className="btn primary big" onClick={() => { sfx.start(); void enter({ create: roomMode }); }} data-testid="online-create">Oda kur</button>
         </section>
         <JoinCard onJoin={(c) => void enter({ join: c })} />
       </div>
-      <p className="center"><button className="btn ghost" onClick={onLocal}>Aynı cihazda oyna</button></p>
+      <p className="center"><button className="btn ghost" onClick={() => onLocal(roomMode)}>Aynı cihazda oyna</button></p>
     </div>
   );
 }
@@ -191,8 +220,10 @@ function WaitingRoom({ info, net, onLeave }: { info: RoomInfo; net: NetState | n
     try { await navigator.clipboard.writeText(text); setCopied(`${what} kopyalandı.`); } catch { setCopied('Kopyalanamadı; kodu elle paylaş.'); }
   };
   const share = async () => {
-    const text = `FutbolIQ'da ${MODE_TITLE[info.mode]} düellosuna gel! Oda kodu: ${info.code}`;
-    if (navigator.share) { try { await navigator.share({ title: 'FutbolIQ düello', text, url: link }); return; } catch { /* iptal */ } }
+    const text = isQuiz(info.mode)
+      ? `FutbolIQ'da Yakın Olan Kazanır maçına gel! Oda kodu: ${info.code}`
+      : `FutbolIQ'da ${ROOM_MODE_TITLE[info.mode]} düellosuna gel! Oda kodu: ${info.code}`;
+    if (navigator.share) { try { await navigator.share({ title: isQuiz(info.mode) ? 'FutbolIQ maç daveti' : 'FutbolIQ düello', text, url: link }); return; } catch { /* iptal */ } }
     await copy(`${text}\n${link}`, 'Davet');
   };
   const link0 = net?.link ?? 'connecting';
@@ -200,7 +231,7 @@ function WaitingRoom({ info, net, onLeave }: { info: RoomInfo; net: NetState | n
   return (
     <div className="duel online-lobby">
       <section className="panel online-room" data-testid="online-room">
-        <p className="kicker">{MODE_TITLE[info.mode]} · {info.role === 'host' ? 'Odanı kurdun' : 'Odaya girdin'}</p>
+        <p className="kicker" data-testid="online-room-mode">{ROOM_MODE_TITLE[info.mode]} · {info.role === 'host' ? 'Odanı kurdun' : 'Odaya girdin'}</p>
         {info.role === 'host' ? (
           <>
             <h1>Kodu arkadaşına gönder</h1>
@@ -270,13 +301,13 @@ function NetBanner({ net, onReconnect, onLeave }: { net: NetState; onReconnect: 
   return null;
 }
 
-function useNetOf(session: OnlineDuelSession | null): NetState | null {
+function useNetOf(session: RoomSession | null): NetState | null {
   const [n, setN] = useState<NetState | null>(session ? session.getNet() : null);
   useEffect(() => { setN(session ? session.getNet() : null); return session ? session.subscribeNet(setN) : undefined; }, [session]);
   return n;
 }
 
-function useHasState(session: OnlineDuelSession | null): boolean {
+function useHasState(session: RoomSession | null): boolean {
   const [has, setHas] = useState(!!session?.hasState());
   useEffect(() => {
     if (!session) { setHas(false); return; }

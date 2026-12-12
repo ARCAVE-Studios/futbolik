@@ -7,12 +7,11 @@
  */
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import { getSupabase } from '../supabase';
-import type { DuelMode } from './engine';
-import type { DuelMsg, DuelTransport, LinkStatus, Role } from './online';
+import { ROOM_MODES, type NetMsg, type DuelTransport, type LinkStatus, type Role, type RoomMode } from './online';
 
 export interface RoomInfo {
   code: string;
-  mode: DuelMode;
+  mode: RoomMode;
   role: Role;
   hostName: string;
   guestName: string | null;
@@ -50,7 +49,7 @@ function toRoomError(e: unknown): RoomError {
 export function parseRoom(v: unknown): RoomInfo {
   const r = (v || {}) as Record<string, unknown>;
   const code = typeof r.code === 'string' ? r.code : '';
-  const mode = r.mode === 'teams' || r.mode === 'teamNat' ? r.mode : null;
+  const mode = ROOM_MODES.includes(r.mode as RoomMode) ? (r.mode as RoomMode) : null;
   const role = r.role === 'host' || r.role === 'guest' ? r.role : null;
   if (!code || !mode || !role) throw new RoomError('unavailable', 'Geçersiz oda yanıtı');
   const name = (x: unknown) => (typeof x === 'string' && x.trim() ? x.trim().slice(0, 40) : null);
@@ -71,7 +70,7 @@ async function rpc(fn: string, args: Record<string, unknown>): Promise<unknown> 
   return res.data;
 }
 
-export async function createRoom(mode: DuelMode): Promise<RoomInfo> {
+export async function createRoom(mode: RoomMode): Promise<RoomInfo> {
   return parseRoom(await rpc('create_duel_room', { p_mode: mode }));
 }
 
@@ -89,7 +88,7 @@ export async function leaveRoom(code: string): Promise<void> {
  */
 export class SupabaseTransport implements DuelTransport {
   private ch: RealtimeChannel | null = null;
-  private msgFns: ((m: DuelMsg) => void)[] = [];
+  private msgFns: ((m: NetMsg) => void)[] = [];
   private presFns: ((ids: string[]) => void)[] = [];
   private statFns: ((s: LinkStatus) => void)[] = [];
   private status: LinkStatus = 'connecting';
@@ -112,7 +111,7 @@ export class SupabaseTransport implements DuelTransport {
       config: { private: true, broadcast: { self: false, ack: false }, presence: { key: this.selfId, enabled: true } },
     });
     this.ch = ch;
-    ch.on('broadcast', { event: 'm' }, ({ payload }) => { if (this.ch === ch) for (const f of this.msgFns) f(payload as DuelMsg); });
+    ch.on('broadcast', { event: 'm' }, ({ payload }) => { if (this.ch === ch) for (const f of this.msgFns) f(payload as NetMsg); });
     ch.on('presence', { event: 'sync' }, () => {
       if (this.ch !== ch) return;
       const ids = Object.keys(ch.presenceState());
@@ -133,12 +132,12 @@ export class SupabaseTransport implements DuelTransport {
     });
   }
 
-  send(msg: DuelMsg) {
+  send(msg: NetMsg) {
     if (!this.ch || this.closed) return;
     void this.ch.send({ type: 'broadcast', event: 'm', payload: msg }).catch(() => {});
   }
 
-  onMessage(f: (m: DuelMsg) => void) { this.msgFns.push(f); }
+  onMessage(f: (m: NetMsg) => void) { this.msgFns.push(f); }
   onPresence(f: (ids: string[]) => void) { this.presFns.push(f); }
   onStatus(f: (s: LinkStatus) => void) { this.statFns.push(f); }
 

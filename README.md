@@ -43,12 +43,13 @@ Kurulum (bir kez):
 2. Authentication → Sign In / Providers → Google'ı aç (Google Cloud'daki OAuth istemcisinin yönlendirme adresi: `https://mcvqjpskxwnfbbncfomv.supabase.co/auth/v1/callback`).
 3. Authentication → URL Configuration: Site URL ve Redirect URLs'e sitenin adresini (ör. Vercel alan adı) ve yerelde denemek için `http://localhost:5173` ekle.
 
-## Online düello (oda kodu ile)
+## Online oda (oda kodu ile): düellolar ve Yakın Olan Kazanır
 
 Yalnızca web sürümünde, iki oyuncu da Google ile giriş yapmış olmalı. Rastgele eşleşme yok: biri oda kurar, 5 karakterlik kodu (ya da `?oda=KOD` davet bağlantısını) arkadaşına gönderir.
 
-- `src/lib/duel/online.ts`: `OnlineDuelSession` (yerel düellodaki `DuelSession` arayüzü). Odayı kuran ev sahibidir: oyunun tek doğru kopyasını o tutar, motoru (`reduce`) o işletir ve durumu yayınlar; konuk yalnızca kendi hamlelerini gönderir. Saat farkı ping/pong ile ölçülür. Rakip düşerse oyun durur, 60 sn içinde dönerse kaldığı yerden sürer.
+- `src/lib/duel/online.ts`: oyundan bağımsız `OnlineSession` + `OnlineGame` bağdaştırıcısı; düello için `OnlineDuelSession` (yerel düellodaki `DuelSession` arayüzü). Odayı kuran ev sahibidir: oyunun tek doğru kopyasını o tutar, motoru (`reduce`) o işletir ve durumu yayınlar; konuk yalnızca kendi hamlelerini gönderir. Saat farkı ping/pong ile ölçülür. Rakip düşerse oyun durur, 60 sn içinde dönerse kaldığı yerden sürer.
 - `src/lib/duel/room.ts`: oda RPC'leri ve Supabase Realtime kanalı `duel:<KOD>` (Broadcast + Presence, özel kanal).
-- `src/components/OnlineDuel.tsx`: lobi, bekleme odası, bağlantı uyarıları. Oyun ekranı yerel düelloyla aynı (`DuelPlay`).
+- `src/components/OnlineDuel.tsx`: ortak lobi (3 mod), bekleme odası, bağlantı uyarıları. Düello ekranı yerel düelloyla aynı (`DuelPlay`).
+- Yakın Olan Kazanır (oda modu `yakin`): motor `src/lib/quiz/engine.ts`, oturum `src/lib/quiz/online.ts` (`OnlineQuizSession`), ekran `src/components/OnlineQuiz.tsx`. İki oyuncu aynı soruyu aynı anda cevaplar (soru başına 45 sn); rakibin tahmini cevap açılana dek kanala gönderilmez. Sorular yerleşik bankadan seçilir; iki tarafın bankası farklıysa maç başlamaz.
 
-Kurulum (bir kez): Supabase → SQL Editor: `supabase/migrations/002_duel_rooms.sql` dosyasını çalıştır. Oda tablosunu, oda kur/katıl/çık fonksiyonlarını ve Realtime kanalına yalnızca odadaki iki oyuncunun bağlanabilmesini sağlayan kuralları ekler.
+Kurulum (bir kez): Supabase → SQL Editor: `supabase/migrations/002_duel_rooms.sql` dosyasını çalıştır. Oda tablosunu, oda kur/katıl/çık fonksiyonlarını ve Realtime kanalına yalnızca odadaki iki oyuncunun bağlanabilmesini sağlayan kuralları ekler. Ardından `supabase/migrations/003_quiz_rooms.sql` dosyasını çalıştır: oda moduna `yakin` değerini ekler.
