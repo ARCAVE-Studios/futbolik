@@ -112,7 +112,7 @@ export function StartScreen({ bank, initial, history, onStart, onClearHistory, o
         <section className="duel-online-cta quiz-online-cta" aria-label="Yakın Olan Kazanır online">
             <div>
               <b>Yakın Olan Kazanır · Arkadaşınla online oyna</b>
-              <span>Bir oda kur, 5 haneli kodu arkadaşına gönder. İkiniz aynı soruları kendi telefonunuzda aynı anda cevaplarsınız; cevap ve iki tahmin birlikte açıklanır. İkiniz de Google ile giriş yapmalısınız.</span>
+              <span>Bir oda kur, 5 haneli kodu arkadaşına gönder. İkiniz aynı soruları kendi telefonunuzda aynı anda cevaplarsınız; cevap ve iki tahmin birlikte açıklanır. İkiniz de giriş yapmış olmalısınız.</span>
             </div>
             <button type="button" className="btn primary" onClick={onOnline} data-testid="quiz-online">Online oda</button>
         </section>

@@ -751,11 +751,11 @@ function OnlineNote({ online }: { online: OnlineState }) {
     <>
       {online.slow && <p className="notice warn">Çevrimiçi veriler henüz doğrulanamadı; gösterilenler güncel olmayabilir.</p>}
       {online.conn?.kind === 'supabase' && !online.conn.uid && (
-        <div className="notice lb-signin"><span>Skorlarını bu tabloya yazdırmak için Google hesabınla giriş yap. Giriş yapmadan oynadığın oyunlar bu cihazda saklanır.</span><SignInInline /></div>
+        <div className="notice lb-signin"><span>Skorlarını bu tabloya yazdırmak için giriş yap (e-posta ya da Google). Giriş yapmadan oynadığın oyunlar bu cihazda saklanır.</span><SignInInline /></div>
       )}
       {online.conn?.uid && !onlineWritable(online) && <p className="notice warn">Bu hesapla tabloyu görüntüleyebilirsin ama sonuç gönderemezsin (yalnızca görüntüleme izni). Sonuçların bu cihazda saklanmaya devam eder.</p>}
       <p className="hint">{online.conn?.kind === 'supabase'
-        ? `Çevrimiçi tablo sunucuda saklanır ve oyunu açan herkes aynı tabloyu görür. Her hesap tek satırdır ve Google hesabındaki adla görünür; ilk ${BOARD_LIMIT} sıra listelenir.`
+        ? `Çevrimiçi tablo sunucuda saklanır ve oyunu açan herkes aynı tabloyu görür. Her hesap tek satırdır ve hesabındaki adla görünür; ilk ${BOARD_LIMIT} sıra listelenir.`
         : 'Çevrimiçi tablo sunucuda saklanır ve oyunu açan herkes aynı tabloyu görür. Her Claude hesabı tek satırdır; son kullandığın kullanıcı adıyla görünür.'}</p>
     </>
   );

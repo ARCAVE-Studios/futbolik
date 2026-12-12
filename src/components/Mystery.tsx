@@ -543,7 +543,7 @@ function MysteryBoard({ store, online, currentKey }: { store: MysteryStore; onli
       {isOnline && online.status === 'error' && <p className="notice warn">Çevrimiçi tabloya şu an ulaşılamıyor. Sonra tekrar dene.</p>}
       {isOnline && online.status === 'connecting' && <p className="muted">Çevrimiçi tabloya bağlanılıyor…</p>}
       {isOnline && online.conn?.kind === 'supabase' && !online.conn.uid && (
-        <div className="notice lb-signin"><span>Puanlarını bu tabloya yazdırmak için Google hesabınla giriş yap. Giriş yapmadan oynadığın oyunlar bu cihazda saklanır.</span><SignInInline /></div>
+        <div className="notice lb-signin"><span>Puanlarını bu tabloya yazdırmak için giriş yap (e-posta ya da Google). Giriş yapmadan oynadığın oyunlar bu cihazda saklanır.</span><SignInInline /></div>
       )}
       {isOnline && online.conn?.uid && !writable(online) && <p className="notice warn">Bu hesapla tabloyu görebilirsin ama sonuç gönderemezsin (yalnızca görüntüleme izni). Sonuçların bu cihazda saklanır.</p>}
       {(!isOnline || online.status === 'ready') && (rows.length === 0 ? (

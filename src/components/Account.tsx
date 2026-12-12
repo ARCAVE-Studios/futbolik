@@ -27,9 +27,9 @@ export function AccountButton() {
 
   if (!user) {
     return (
-      <button type="button" className="btn ghost sm acct-in" disabled={busy} title={error || 'Google hesabınla giriş yap; skorların çevrimiçi tablolara yazılsın.'}
+      <button type="button" className="btn ghost sm acct-in" disabled={busy} title={error || 'E-posta ya da Google ile giriş yap; skorların çevrimiçi tablolara yazılsın.'}
         onClick={async () => { setBusy(true); await signIn(); setBusy(false); }} data-testid="sign-in">
-        {busy ? 'Yönlendiriliyor…' : 'Giriş yap'}
+        Giriş yap
       </button>
     );
   }
@@ -60,8 +60,8 @@ export function AccountButton() {
   );
 }
 
-/** Çevrimiçi tablo notlarında kullanılan kısa “Google ile giriş yap” düğmesi. */
-export function SignInInline({ label = 'Google ile giriş yap' }: { label?: string }) {
+/** Çevrimiçi tablo notlarında kullanılan kısa “Giriş yap” düğmesi (giriş penceresini açar). */
+export function SignInInline({ label = 'Giriş yap' }: { label?: string }) {
   const { enabled, user, signIn } = useAuth();
   if (!enabled || user) return null;
   return <button type="button" className="btn primary sm" onClick={() => signIn()}>{label}</button>;

@@ -2,7 +2,7 @@
  * Çevrimiçi liderlik tabloları: ortak arayüz + claude.ai artifact arka ucu.
  *
  * İki arka uç var, ikisi de aynı `OnlineConn` arayüzünü verir:
- *  - Web (Vercel) derlemesi: Supabase (src/lib/supabaseBoard.ts). Google ile giriş yapan herkes yazar,
+ *  - Web (Vercel) derlemesi: Supabase (src/lib/supabaseBoard.ts). giriş yapan herkes (e-posta ya da Google) yazar,
  *    giriş yapmayanlar tabloyu okur.
  *  - Tek dosyalık artifact derlemesi: Claude Artifact'ın sunucu veritabanı (`db` yeteneği). claude.ai
  *    artifact sayfaları başka sunuculara istek atamadığı için orada Supabase kullanılamaz.

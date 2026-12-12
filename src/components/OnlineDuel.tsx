@@ -1,7 +1,7 @@
 /**
  * Oda kodlu çevrimiçi oyun: lobi (oda kur / koda katıl), bekleme odası ve oyun ekranı.
  * Modlar: iki düello modu ve "Yakın Olan Kazanır" (oda modu 'yakin', oyun ekranı src/components/OnlineQuiz.tsx).
- * Yalnızca web derlemesinde (__SUPABASE__) görünür; iki oyuncu da Google ile giriş yapmış olmalı.
+ * Yalnızca web derlemesinde (__SUPABASE__) görünür; iki oyuncu da giriş yapmış olmalı (e-posta ya da Google).
  *
  * Oyun ekranı yerel düelloyla aynıdır (DuelPlay); farkı oturumun OnlineDuelSession olmasıdır.
  * Odadayken adres çubuğunda ?oda=KOD durur: sayfa yenilenirse aynı odaya geri girilir.
@@ -116,6 +116,9 @@ export function OnlineDuel({ mode, joinCode, onActiveChange, onHome, onLocal }: 
     }
   }, [auth.user, rounds]);
 
+  // E-posta ile giriş sayfadan ayrılmadan biter: Google dönüşü için bekletilen isteği temizle
+  useEffect(() => { if (auth.user) { try { sessionStorage.removeItem(PENDING_KEY); } catch { /* yoksay */ } } }, [auth.user]);
+
   // Davet bağlantısıyla gelindiyse giriş yapılınca odaya otomatik gir
   useEffect(() => {
     if (!joinCode || autoJoined.current || !auth.ready || !auth.user) return;
@@ -137,13 +140,13 @@ export function OnlineDuel({ mode, joinCode, onActiveChange, onHome, onLocal }: 
         <section className="panel duel-intro">
           <p className="kicker">Online oda · Oda kodu ile{joinCode ? '' : ` · ${ROOM_MODE_TITLE[roomMode]}`}</p>
           <h1>Arkadaşınla online oyna</h1>
-          <p className="lede">Online odalar için Google ile giriş yapman gerekiyor. Giriş yaptıktan sonra bu ekrana geri dönersin{joinCode ? <> ve <b>{joinCode}</b> odasına otomatik girersin</> : null}.</p>
+          <p className="lede">Online odalar için giriş yapman gerekiyor (e-posta ya da Google). Giriş yaptıktan sonra bu ekrana geri dönersin{joinCode ? <> ve <b>{joinCode}</b> odasına otomatik girersin</> : null}.</p>
           {auth.error && <p className="err">{auth.error}</p>}
           <div className="row wrap">
             <button className="btn primary big" data-testid="online-signin" onClick={() => {
               try { if (joinCode) sessionStorage.setItem(PENDING_KEY, joinCode); else sessionStorage.setItem(PENDING_KEY, `MENU:${roomMode}`); } catch { /* yoksay */ }
               void auth.signIn();
-            }}>Google ile giriş yap</button>
+            }}>Giriş yap</button>
             <button className="btn ghost big" onClick={() => onLocal(roomMode)}>Aynı cihazda oyna</button>
           </div>
         </section>
@@ -256,7 +259,7 @@ function WaitingRoom({ info, net, onLeave }: { info: RoomInfo; net: NetState | n
             : info.role === 'host' ? <span className="fx-loading">Arkadaşının katılması bekleniyor…</span>
             : <span className="fx-loading">{info.hostName} bekleniyor…</span>}
         </p>
-        <p className="hint center">Arkadaşın da Google ile giriş yapmış olmalı. Oda 6 saat açık kalır.</p>
+        <p className="hint center">Arkadaşın da giriş yapmış olmalı. Oda 6 saat açık kalır.</p>
         <p className="center"><button className="btn ghost" onClick={onLeave} data-testid="online-leave">Odayı kapat</button></p>
       </section>
     </div>

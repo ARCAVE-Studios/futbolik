@@ -24,7 +24,7 @@ export class RoomError extends Error {
 }
 
 export const ROOM_ERROR_TEXT: Record<RoomErrorReason, string> = {
-  auth: 'Online oynamak için Google ile giriş yapmalısın.',
+  auth: 'Online oynamak için giriş yapmalısın.',
   not_found: 'Bu kodla açık bir oda bulunamadı. Kodu kontrol et ya da arkadaşından yeni kod iste.',
   full: 'Bu odada zaten iki oyuncu var.',
   rate: 'Kısa sürede çok fazla oda kurdun. Biraz sonra tekrar dene.',
