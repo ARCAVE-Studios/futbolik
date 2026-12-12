@@ -22,7 +22,81 @@
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
 </head>
 <body>
-<div id="root"><p style="font:16px system-ui;color:#cbd5e1;padding:24px;background:#070d18">Yükleniyor…</p></div>
+<!-- splash:start (açılış introsu: ARCAVE Studios → futbolik; kendi başına çalışır, JS paketi inerken de görünür) -->
+<style>
+#splash{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;overflow:hidden;cursor:pointer;-webkit-tap-highlight-color:transparent;
+  background:radial-gradient(700px 420px at 50% 42%,#ffffff 0%,#f4fafd 45%,transparent 100%),radial-gradient(900px 500px at 15% -120px,#c9f2e4aa,transparent 70%),radial-gradient(900px 520px at 90% -160px,#cfe4ffcc,transparent 70%),#eef6fb;
+  color:#14304d;font-family:"Barlow Condensed",Inter,system-ui,-apple-system,"Segoe UI",sans-serif;transition:opacity .45s ease,visibility .45s;padding:env(safe-area-inset-top) 16px env(safe-area-inset-bottom)}
+#splash.sp-out{opacity:0;visibility:hidden;pointer-events:none}
+#splash .sp-stage{grid-area:1/1;display:flex;flex-direction:column;align-items:center;text-align:center}
+/* 1) Stüdyo */
+#splash .sp-studio{animation:sp-studio-out .35s 1.05s cubic-bezier(.4,0,1,1) forwards}
+#splash .sp-arcave{font-weight:800;font-size:clamp(40px,11vw,76px);line-height:1;letter-spacing:.08em;margin-right:-.08em;display:flex}
+#splash .sp-arcave span{display:inline-block;opacity:0;transform:translateY(.35em);animation:sp-rise .5s cubic-bezier(.2,.8,.2,1) forwards;background:linear-gradient(180deg,#1d4470,#14304d);-webkit-background-clip:text;background-clip:text;color:transparent}
+#splash .sp-line{width:clamp(120px,40vw,240px);height:3px;margin:12px 0 10px;border-radius:3px;background:linear-gradient(90deg,transparent,#12b886 20%,#2f80ed 50%,#f5a623 80%,transparent);transform:scaleX(0);animation:sp-line .55s .3s cubic-bezier(.2,.8,.2,1) forwards}
+#splash .sp-studios{font-family:Inter,system-ui,sans-serif;font-weight:600;font-size:clamp(11px,2.8vw,14px);letter-spacing:.55em;margin-right:-.55em;color:#5a6f87;opacity:0;animation:sp-fade .45s .5s ease forwards}
+/* 2) Oyun */
+#splash .sp-game{opacity:0;animation:sp-fade .01s 1.3s forwards}
+#splash .sp-word{display:flex;align-items:baseline;font-weight:800;font-size:clamp(64px,19vw,132px);line-height:1;letter-spacing:-.01em}
+#splash .sp-l{display:inline-block;position:relative;z-index:1;opacity:0;transform:translateY(.28em) scale(.9);animation:sp-pop .45s cubic-bezier(.2,1.4,.4,1) forwards;color:#14304d}
+#splash .sp-l.sp-g{color:#12b886}
+#splash .sp-ball{display:inline-block;width:.62em;height:.62em;margin:0 .03em;align-self:center;transform:translateY(.06em);position:relative}
+#splash .sp-ball svg{width:100%;height:100%;display:block;filter:drop-shadow(0 .06em .06em #14304d33);transform:translateX(-80vw) rotate(-900deg);animation:sp-roll .75s 1.3s cubic-bezier(.15,.75,.3,1.05) forwards}
+#splash .sp-tag{font-family:Inter,system-ui,sans-serif;font-weight:600;font-size:clamp(12px,3.2vw,15px);letter-spacing:.18em;text-transform:uppercase;color:#5a6f87;margin-top:14px;opacity:0;animation:sp-fade .4s 2.05s ease forwards}
+#splash .sp-by{position:absolute;bottom:calc(22px + env(safe-area-inset-bottom));left:0;right:0;text-align:center;font-family:Inter,system-ui,sans-serif;font-size:12px;letter-spacing:.2em;color:#5a6f87;opacity:0;animation:sp-fade .4s 2.05s ease forwards}
+@keyframes sp-rise{to{opacity:1;transform:none}}
+@keyframes sp-pop{to{opacity:1;transform:none}}
+@keyframes sp-fade{to{opacity:1}}
+@keyframes sp-line{to{transform:scaleX(1)}}
+@keyframes sp-studio-out{to{opacity:0;transform:scale(1.06);filter:blur(4px)}}
+@keyframes sp-roll{to{transform:none}}
+/* Bu oturumda zaten gösterildiyse ya da hareket azaltma açıksa: animasyonsuz, son hâli */
+#splash.sp-quick .sp-studio{display:none}
+#splash.sp-quick *{animation:none!important}
+#splash.sp-quick .sp-game,#splash.sp-quick .sp-l,#splash.sp-quick .sp-tag{opacity:1;transform:none}
+#splash.sp-quick .sp-ball svg{transform:none}
+#splash.sp-quick .sp-by{display:none}
+@media (prefers-reduced-motion:reduce){#splash *{animation-duration:.01s!important}#splash .sp-ball svg{transform:none}}
+</style>
+<div id="splash" role="img" aria-label="ARCAVE Studios sunar: futbolik">
+  <div class="sp-stage sp-studio" aria-hidden="true">
+    <div class="sp-arcave"><span style="animation-delay:.05s">A</span><span style="animation-delay:.1s">R</span><span style="animation-delay:.15s">C</span><span style="animation-delay:.2s">A</span><span style="animation-delay:.25s">V</span><span style="animation-delay:.3s">E</span></div>
+    <div class="sp-line"></div>
+    <div class="sp-studios">STUDIOS</div>
+  </div>
+  <div class="sp-stage sp-game" aria-hidden="true">
+    <div class="sp-word">
+      <span class="sp-l" style="animation-delay:1.62s">f</span><span class="sp-l" style="animation-delay:1.67s">u</span><span class="sp-l" style="animation-delay:1.72s">t</span><span class="sp-l" style="animation-delay:1.77s">b</span><span class="sp-ball"><svg viewBox="0 0 100 100"><defs><radialGradient id="sp-sh" cx=".36" cy=".32" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".7" stop-color="#f1f7fb"/><stop offset="1" stop-color="#cfdfea"/></radialGradient><clipPath id="sp-cl"><circle cx="50" cy="50" r="47"/></clipPath></defs><circle cx="50" cy="50" r="47" fill="url(#sp-sh)"/><g clip-path="url(#sp-cl)" fill="#14304d" stroke="#14304d" stroke-width="2.4" stroke-linejoin="round"><polygon points="50,31 68,44 61,65 39,65 32,44"/><g fill="none"><line x1="50" y1="31" x2="50" y2="13"/><line x1="68" y1="44" x2="85" y2="38"/><line x1="61" y1="65" x2="72" y2="80"/><line x1="39" y1="65" x2="28" y2="80"/><line x1="32" y1="44" x2="15" y2="38"/></g><polygon points="50,13 38,4 43,-10 57,-10 62,4"/><polygon points="85,38 90,24 104,23 109,37 97,46"/><polygon points="72,80 86,76 95,88 87,101 73,97"/><polygon points="28,80 27,97 13,101 5,88 14,76"/><polygon points="15,38 3,46 -9,37 -4,23 10,24"/></g><circle cx="50" cy="50" r="47" fill="none" stroke="#14304d" stroke-opacity=".18" stroke-width="2"/></svg></span><span class="sp-l sp-g" style="animation-delay:1.84s">l</span><span class="sp-l sp-g" style="animation-delay:1.89s">i</span><span class="sp-l sp-g" style="animation-delay:1.94s">k</span>
+    </div>
+    <div class="sp-tag">Futbol bilgi oyunu</div>
+  </div>
+  <div class="sp-by" aria-hidden="true">ARCAVE STUDIOS</div>
+</div>
+<script>
+(function () {
+  var el = document.getElementById('splash');
+  var MIN = 2350, QUICK_MIN = 250, KEY = 'fsg.splash.v1';
+  var seen = false;
+  try { seen = sessionStorage.getItem(KEY) === '1'; sessionStorage.setItem(KEY, '1'); } catch (e) { /* yoksay */ }
+  var reduced = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (seen) el.classList.add('sp-quick');
+  var t0 = Date.now(), min = seen ? QUICK_MIN : reduced ? 900 : MIN, ready = false, done = false;
+  function finish() {
+    if (done) return; done = true;
+    el.classList.add('sp-out');
+    setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 500);
+  }
+  function maybe() { if (ready && Date.now() - t0 >= min) finish(); }
+  // Uygulama hazır olunca main.tsx çağırır; en kısa süre dolmadan kapanmaz.
+  window.__splashReady = function () { ready = true; maybe(); setTimeout(maybe, Math.max(0, min - (Date.now() - t0))); };
+  // Dokununca atla: uygulama hazırsa hemen kapan, değilse son kareye geç.
+  el.addEventListener('click', function () { if (ready) finish(); else { el.classList.add('sp-quick'); min = 0; } });
+  // Emniyet: bir hata olursa ekran sonsuza dek kalmasın.
+  setTimeout(function () { ready = true; maybe(); }, 15000);
+})();
+</script>
+<!-- splash:end -->
+<div id="root"></div>
 <script type="module" src="/src/main.tsx"></script>
 </body>
 </html>
