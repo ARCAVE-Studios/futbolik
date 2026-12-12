@@ -1,0 +1,166 @@
+/**
+ * Çevrimiçi düello odaları: Supabase tarafı (yalnızca web derlemesi, __SUPABASE__).
+ *
+ *  - Oda kurma/katılma/çıkma: supabase/migrations/002_duel_rooms.sql içindeki RPC fonksiyonları.
+ *  - Oyun trafiği: Realtime özel kanalı "duel:<KOD>" (Broadcast = mesajlar, Presence = kim bağlı).
+ *    Kanala yalnızca odanın iki üyesi bağlanabilir (realtime.messages RLS kuralları).
+ */
+import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
+import { getSupabase } from '../supabase';
+import type { DuelMode } from './engine';
+import type { DuelMsg, DuelTransport, LinkStatus, Role } from './online';
+
+export interface RoomInfo {
+  code: string;
+  mode: DuelMode;
+  role: Role;
+  hostName: string;
+  guestName: string | null;
+}
+
+export type RoomErrorReason = 'auth' | 'not_found' | 'full' | 'rate' | 'network' | 'unavailable' | 'setup';
+
+export class RoomError extends Error {
+  constructor(readonly reason: RoomErrorReason, message?: string) { super(message || reason); }
+}
+
+export const ROOM_ERROR_TEXT: Record<RoomErrorReason, string> = {
+  auth: 'Online oynamak için Google ile giriş yapmalısın.',
+  not_found: 'Bu kodla açık bir oda bulunamadı. Kodu kontrol et ya da arkadaşından yeni kod iste.',
+  full: 'Bu odada zaten iki oyuncu var.',
+  rate: 'Kısa sürede çok fazla oda kurdun. Biraz sonra tekrar dene.',
+  network: 'Sunucuya ulaşılamadı. İnternet bağlantını kontrol edip tekrar dene.',
+  unavailable: 'Online oyun şu an kullanılamıyor.',
+  setup: 'Online oda sistemi sunucuda henüz kurulmamış.',
+};
+
+function toRoomError(e: unknown): RoomError {
+  const err = e as { message?: string; code?: string } | null;
+  const m = `${err?.message || ''} ${err?.code || ''}`;
+  if (/auth_required|28000|JWT/i.test(m)) return new RoomError('auth');
+  if (/room_not_found|P0002/.test(m)) return new RoomError('not_found');
+  if (/room_full|53400/.test(m)) return new RoomError('full');
+  if (/rate_limited|54000/.test(m)) return new RoomError('rate');
+  if (/PGRST202|Could not find the function|42883/.test(m)) return new RoomError('setup');
+  if (/fetch|network|Failed/i.test(m)) return new RoomError('network');
+  return new RoomError('unavailable', err?.message);
+}
+
+/** RPC yanıtını doğrular */
+export function parseRoom(v: unknown): RoomInfo {
+  const r = (v || {}) as Record<string, unknown>;
+  const code = typeof r.code === 'string' ? r.code : '';
+  const mode = r.mode === 'teams' || r.mode === 'teamNat' ? r.mode : null;
+  const role = r.role === 'host' || r.role === 'guest' ? r.role : null;
+  if (!code || !mode || !role) throw new RoomError('unavailable', 'Geçersiz oda yanıtı');
+  const name = (x: unknown) => (typeof x === 'string' && x.trim() ? x.trim().slice(0, 40) : null);
+  return { code, mode, role, hostName: name(r.host_name) || 'Oyuncu', guestName: name(r.guest_name) };
+}
+
+async function client(): Promise<SupabaseClient> {
+  const sb = await getSupabase();
+  if (!sb) throw new RoomError('unavailable');
+  return sb;
+}
+
+async function rpc(fn: string, args: Record<string, unknown>): Promise<unknown> {
+  const sb = await client();
+  let res;
+  try { res = await sb.rpc(fn, args); } catch (e) { throw toRoomError(e); }
+  if (res.error) throw toRoomError(res.error);
+  return res.data;
+}
+
+export async function createRoom(mode: DuelMode): Promise<RoomInfo> {
+  return parseRoom(await rpc('create_duel_room', { p_mode: mode }));
+}
+
+export async function joinRoom(code: string): Promise<RoomInfo> {
+  return parseRoom(await rpc('join_duel_room', { p_code: code }));
+}
+
+export async function leaveRoom(code: string): Promise<void> {
+  try { await rpc('leave_duel_room', { p_code: code }); } catch { /* çıkışta hata önemsiz */ }
+}
+
+/**
+ * Supabase Realtime kanalı üzerinde DuelTransport.
+ * Kopan WebSocket'i supabase-js kendisi yeniden bağlar; `reconnect()` kanalı baştan açar (ör. sekme uykudan döndüğünde).
+ */
+export class SupabaseTransport implements DuelTransport {
+  private ch: RealtimeChannel | null = null;
+  private msgFns: ((m: DuelMsg) => void)[] = [];
+  private presFns: ((ids: string[]) => void)[] = [];
+  private statFns: ((s: LinkStatus) => void)[] = [];
+  private status: LinkStatus = 'connecting';
+  private closed = false;
+  private onVisible = () => { if (document.visibilityState === 'visible' && this.status !== 'online') this.reconnect(); };
+
+  constructor(private sb: SupabaseClient, private code: string, readonly selfId: string) {
+    this.open();
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this.onVisible);
+  }
+
+  private setStatus(s: LinkStatus) {
+    if (s === this.status) return;
+    this.status = s;
+    for (const f of this.statFns) f(s);
+  }
+
+  private open() {
+    const ch = this.sb.channel(`duel:${this.code}`, {
+      config: { private: true, broadcast: { self: false, ack: false }, presence: { key: this.selfId, enabled: true } },
+    });
+    this.ch = ch;
+    ch.on('broadcast', { event: 'm' }, ({ payload }) => { if (this.ch === ch) for (const f of this.msgFns) f(payload as DuelMsg); });
+    ch.on('presence', { event: 'sync' }, () => {
+      if (this.ch !== ch) return;
+      const ids = Object.keys(ch.presenceState());
+      for (const f of this.presFns) f(ids);
+    });
+    // Özel kanal için oturum jetonunun Realtime'a iletildiğinden emin ol
+    void this.sb.realtime.setAuth().catch(() => {}).then(() => {
+      if (this.ch !== ch || this.closed) return;
+      ch.subscribe((st) => {
+        if (this.ch !== ch || this.closed) return;
+        if (st === 'SUBSCRIBED') {
+          void ch.track({ at: Date.now() }).catch(() => {});
+          this.setStatus('online');
+        } else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT' || st === 'CLOSED') {
+          this.setStatus('offline');
+        }
+      });
+    });
+  }
+
+  send(msg: DuelMsg) {
+    if (!this.ch || this.closed) return;
+    void this.ch.send({ type: 'broadcast', event: 'm', payload: msg }).catch(() => {});
+  }
+
+  onMessage(f: (m: DuelMsg) => void) { this.msgFns.push(f); }
+  onPresence(f: (ids: string[]) => void) { this.presFns.push(f); }
+  onStatus(f: (s: LinkStatus) => void) { this.statFns.push(f); }
+
+  reconnect() {
+    if (this.closed) return;
+    const old = this.ch;
+    this.ch = null;
+    this.setStatus('connecting');
+    // Aynı adlı kanal tamamen kapanmadan yenisi açılmasın (supabase-js aynı konudaki kanalı yeniden kullanır)
+    void (old ? this.sb.removeChannel(old).catch(() => {}) : Promise.resolve()).then(() => { if (!this.closed && !this.ch) this.open(); });
+  }
+
+  close() {
+    if (this.closed) return;
+    this.closed = true;
+    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', this.onVisible);
+    const ch = this.ch;
+    this.ch = null;
+    if (ch) void this.sb.removeChannel(ch).catch(() => {});
+  }
+}
+
+export async function openTransport(code: string, userId: string): Promise<DuelTransport> {
+  return new SupabaseTransport(await client(), code, userId);
+}

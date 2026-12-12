@@ -4,6 +4,7 @@ import { CATEGORIES, DIFFICULTIES, CATEGORY_LABEL, DIFFICULTY_LABEL } from '../t
 import { eligibleQuestions } from '../lib/game';
 import { PitchArt } from './common';
 import { MODE_TITLE, type DuelMode } from '../lib/duel/engine';
+import { supabaseEnabled } from '../lib/supabase';
 
 const ROUND_OPTIONS = [5, 10, 15];
 
@@ -50,7 +51,7 @@ export function StartScreen({ bank, initial, history, onStart, onClearHistory, o
         <div className="duel-promo-head">
           <p className="kicker">Yeni · 2 kişilik düello · İlk 3 puan kazanır</p>
           <h2>Ortak futbolcuyu ilk sen bul</h2>
-          <p className="muted">Sırayla seçim yapın, 30 saniyede doğru futbolcuyu ilk yazan puanı alsın. Şimdilik iki oyuncu aynı cihazda oynar.</p>
+          <p className="muted">Sırayla seçim yapın, 30 saniyede doğru futbolcuyu ilk yazan puanı alsın. {supabaseEnabled ? 'Aynı cihazda ya da oda koduyla arkadaşınla online oynayın.' : 'İki oyuncu aynı cihazda oynar.'}</p>
         </div>
         <div className="duel-promo-modes">
           <button type="button" className="duel-mode-card" onClick={() => onDuel('teams')} data-testid="promo-duel-teams">

@@ -209,3 +209,18 @@ export function reduce(s: DuelState, a: DuelAction, w: DuelWorld): DuelState {
 
 /** Kalan süre (saniye, yukarı yuvarlanmış) */
 export const secondsLeft = (s: DuelState, now: number) => Math.max(0, Math.ceil((s.deadline - now) / 1000));
+
+/* ------------------------------ Çevrimiçi oyun için yardımcılar ------------------------------ */
+
+/** Duraklatmadan sonra (rakip bağlantısı koptuğunda geçen süre kadar) geçerli aşamanın bitiş anını ileri kaydırır. */
+export function shiftDeadline(s: DuelState, ms: number): DuelState {
+  if (ms <= 0 || s.phase === 'over') return s;
+  return { ...s, deadline: s.deadline + ms, rev: s.rev + 1 };
+}
+
+/** Kaydedilmiş bir oyun geri yüklenirken geçerli aşamanın süresini baştan başlatır. */
+export function restartTimer(s: DuelState, now: number): DuelState {
+  if (s.phase === 'over') return s;
+  const total = s.phase === 'pick' ? PICK_MS : s.phase === 'guess' ? GUESS_MS : RESULT_MS;
+  return { ...s, deadline: now + total, rev: s.rev + 1 };
+}
