@@ -8,9 +8,11 @@ import { supabaseEnabled } from '../lib/supabase';
 
 const ROUND_OPTIONS = [5, 10, 15];
 
-export function StartScreen({ bank, initial, history, onStart, onClearHistory, onDaily, dailyDone, onHL, onGF, onKP, onDuel }: {
+export function StartScreen({ bank, initial, history, onStart, onClearHistory, onDaily, dailyDone, onHL, onGF, onKP, onDuel, onOnline }: {
   bank: Question[]; initial: GameSettings; history: GameRecord[];
   onStart: (s: GameSettings) => void; onClearHistory: () => void; onDaily: () => void; dailyDone: boolean; onHL: () => void; onGF: () => void; onKP: () => void; onDuel: (m: DuelMode) => void;
+  /** Oda kodlu online "Yakın Olan Kazanır" (yalnızca Supabase'li web derlemesinde) */
+  onOnline?: () => void;
 }) {
   const [n1, setN1] = useState(initial.names[0]);
   const [n2, setN2] = useState(initial.names[1]);
@@ -105,6 +107,17 @@ export function StartScreen({ bank, initial, history, onStart, onClearHistory, o
         </div>
         <button type="button" className="btn primary" onClick={onDaily}>{dailyDone ? 'Bugünün sonucunu gör' : 'Bugünün meydan okumasını oyna'}</button>
       </section>
+
+      {onOnline && (
+        <section className="duel-online-cta quiz-online-cta" aria-label="Yakın Olan Kazanır online">
+            <div>
+              <b>Yakın Olan Kazanır · Arkadaşınla online oyna</b>
+              <span>Bir oda kur, 5 haneli kodu arkadaşına gönder. İkiniz aynı soruları kendi telefonunuzda aynı anda cevaplarsınız; cevap ve iki tahmin birlikte açıklanır. İkiniz de Google ile giriş yapmalısınız.</span>
+            </div>
+            <button type="button" className="btn primary" onClick={onOnline} data-testid="quiz-online">Online oda</button>
+        </section>
+      )}
+      {onOnline && <h2 className="duel-sub">Aynı cihazda iki kişi</h2>}
 
       <form className="panel setup" onSubmit={start}>
         <div className="players">

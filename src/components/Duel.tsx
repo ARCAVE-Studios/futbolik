@@ -16,7 +16,7 @@ import { suggestionMeta } from '../lib/mysteryGuess';
 import { GUESS_MS, MODE_TITLE, PICK_MS, RESULT_MS, TARGET_SCORE, isDecided, type DuelMode, type DuelState, type Pick, type PickKind, type Seat } from '../lib/duel/engine';
 import { PoolWorld } from '../lib/duel/world';
 import { LocalDuelSession, type DuelSession } from '../lib/duel/local';
-import type { NetState } from '../lib/duel/online';
+import type { NetState, RoomMode } from '../lib/duel/online';
 import { supabaseEnabled } from '../lib/supabase';
 import { OnlineDuel } from './OnlineDuel';
 
@@ -35,9 +35,10 @@ const seatCls = (s: Seat) => (s === 0 ? 'p1' : 'p2');
 
 /* ------------------------------ Kök ------------------------------ */
 
-export function Duel({ mode, defaultNames, joinCode, startOnline, onActiveChange, onHome }: { mode: DuelMode; defaultNames: [string, string]; joinCode?: string | null; startOnline?: boolean; onActiveChange: (a: boolean) => void; onHome: () => void }) {
+export function Duel({ mode, roomMode, defaultNames, joinCode, startOnline, onActiveChange, onHome }: { mode: DuelMode; roomMode?: RoomMode; defaultNames: [string, string]; joinCode?: string | null; startOnline?: boolean; onActiveChange: (a: boolean) => void; onHome: () => void }) {
   const [online, setOnline] = useState((!!joinCode || !!startOnline) && supabaseEnabled);
-  if (online) return <OnlineDuel mode={mode} joinCode={joinCode || null} onActiveChange={onActiveChange} onHome={onHome} onLocal={() => setOnline(false)} />;
+  // "Yakın Olan Kazanır"ın aynı cihazdaki oyunu ana ekrandadır
+  if (online) return <OnlineDuel mode={roomMode || mode} joinCode={joinCode || null} onActiveChange={onActiveChange} onHome={onHome} onLocal={(m) => (m === 'yakin' ? onHome() : setOnline(false))} />;
   return <LocalDuel mode={mode} defaultNames={defaultNames} onActiveChange={onActiveChange} onHome={onHome} onOnline={() => setOnline(true)} />;
 }
 
@@ -125,7 +126,7 @@ function useSession(session: DuelSession): DuelState {
   useEffect(() => session.subscribe(setS), [session]);
   return s;
 }
-function useNow(ms = 200): number {
+export function useNow(ms = 200): number {
   const [n, setN] = useState(Date.now());
   useEffect(() => { const t = setInterval(() => setN(Date.now()), ms); return () => clearInterval(t); }, [ms]);
   return n;
@@ -170,7 +171,7 @@ function DuelBoard({ s, me }: { s: DuelState; me: Seat | null }) {
   );
 }
 
-function Countdown({ deadline, total, now, label }: { deadline: number; total: number; now: number; label: string }) {
+export function Countdown({ deadline, total, now, label }: { deadline: number; total: number; now: number; label: string }) {
   const left = Math.max(0, deadline - now);
   // Ekran saati en fazla 200 ms gecikmeli güncellendiği için 31 görünmesin
   const sec = Math.min(Math.ceil(left / 1000), Math.round(total / 1000));

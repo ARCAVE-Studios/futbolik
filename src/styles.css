@@ -913,3 +913,21 @@ table.sk-lb{width:100%;border-collapse:separate;border-spacing:0 6px;font-varian
   .duel-online-cta{flex-direction:column;align-items:stretch}
   .online-code span{width:46px;height:58px;font-size:28px}
 }
+
+/* ---------- Online "Yakın Olan Kazanır" (src/components/OnlineQuiz.tsx) ---------- */
+.quiz-online-cta{margin-top:20px}.quiz-online-cta .btn{white-space:nowrap}
+.quiz-online{display:grid;gap:14px}
+.quiz-timer-row{display:flex;justify-content:flex-end}
+.quiz-locked{display:grid;gap:6px;justify-items:center}
+.quiz-locked.p1{border-color:#2f80ed55}.quiz-locked.p2{border-color:#ee526755}
+.quiz-mine{margin:0;font-size:15px;color:var(--muted)}
+.quiz-mine b{font-family:"Barlow Condensed",sans-serif;font-size:36px;color:var(--ink)}
+.gval.missed{color:var(--muted);font-size:clamp(24px,4.5vw,30px)}
+.quiz-next{display:grid;gap:6px;justify-items:center;margin-top:8px}
+.quiz-rounds{list-style:none;padding:0;margin:0;display:grid;gap:12px}
+.quiz-rounds li{background:#eff4fb;border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;gap:6px}
+.quiz-r-q{margin:0;font-weight:600}.quiz-r-q .duel-r-n{margin-right:6px}
+.quiz-r-a{margin:0;font-size:14px;color:var(--muted)}
+.quiz-r-g{display:flex;flex-wrap:wrap;gap:8px 18px;font-size:14px}
+.quiz-r-g .p1 b{color:var(--p1)}.quiz-r-g .p2 b{color:var(--p2)}
+.quiz-r-g em{font-style:normal;font-weight:800;color:var(--muted)}.quiz-r-g .win em{color:var(--green-ink)}

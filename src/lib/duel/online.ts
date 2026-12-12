@@ -14,11 +14,47 @@
  *    "rakip ayrıldı" diye biter. Ev sahibi sayfayı yenilerse durum localStorage'dan (ya da konuğun elindeki son
  *    durumdan, `offer`) geri yüklenir ve geçerli aşamanın süresi baştan başlar.
  *
+ * Oturum oyundan bağımsızdır: kurallar `OnlineGame` bağdaştırıcısından gelir. Düello modları için `OnlineDuelSession`
+ * (bu dosya), "Yakın Olan Kazanır" için `OnlineQuizSession` (src/lib/quiz/online.ts) aynı oda/kanal altyapısını kullanır.
+ *
  * Taşıma katmanı (DuelTransport) soyuttur: gerçek oyunda Supabase Realtime kanalı (src/lib/duel/room.ts), testlerde
  * bellek içi sahte kanal.
  */
 import { newDuel, reduce, restartTimer, shiftDeadline, type DuelAction, type DuelIntent, type DuelMode, type DuelState, type DuelWorld, type Seat } from './engine';
 import type { DuelSession, OnlineControls } from './local';
+
+/** Oda modları: iki düello modu + "Yakın Olan Kazanır" (sayı tahmini). Veri tabanındaki duel_rooms.mode ile aynı. */
+export type RoomMode = DuelMode | 'yakin';
+export const ROOM_MODES: readonly RoomMode[] = ['teams', 'teamNat', 'yakin'];
+
+/** Çevrimiçi oturumun her oyundan beklediği en temel durum alanları */
+export interface NetGameState {
+  names: [string, string];
+  round: number;
+  /** 'result' = raunt sonucu (iki oyuncu hazır olunca 'next'), 'over' = maç bitti; diğerleri oyuna özel */
+  phase: string;
+  /** Geçerli aşamanın bittiği an (ev sahibi saati) */
+  deadline: number;
+  rev: number;
+}
+
+export type GameAction<I> = (I | { type: 'tick' } | { type: 'next' }) & { now: number };
+
+/** Bir oyunun kurallarını çevrimiçi oturuma bağlar (motorun kendisi saf ve ağdan habersiz kalır). */
+export interface OnlineGame<S extends NetGameState, I extends { type: string }> {
+  readonly mode: RoomMode;
+  /** Ev sahibinin oyunu localStorage'a kaydettiği anahtar */
+  readonly saveKey: string;
+  /** Konuğun gönderebileceği niyet türleri ('next' ayrıca işlenir) */
+  readonly intentTypes: readonly string[];
+  start(names: [string, string], now: number): S;
+  reduce(s: S, a: GameAction<I>): S;
+  restartTimer(s: S, now: number): S;
+  shiftDeadline(s: S, ms: number): S;
+  validate(v: unknown): v is S;
+  /** Kanala gönderilmeden önce rakibin görmemesi gereken bilgileri gizler (ör. henüz açıklanmamış tahminler) */
+  publicView?(s: S): S;
+}
 
 /* ------------------------------ Oda kodu ------------------------------ */
 
@@ -48,21 +84,23 @@ const SAVE_MAX_AGE = 10 * 60_000;
 export type Role = 'host' | 'guest';
 export type LinkStatus = 'connecting' | 'online' | 'offline';
 
-export type DuelMsg =
+export type NetMsg<S = unknown, I = unknown> =
   | { t: 'hello'; from: string; role: Role; name: string; ver: string; proto: number; reply?: boolean }
-  | { t: 'state'; from: string; game: number; state: DuelState; hostNow: number; ready: [boolean, boolean]; rematch: [boolean, boolean]; paused: boolean }
-  | { t: 'intent'; from: string; intent: DuelIntent }
+  | { t: 'state'; from: string; game: number; state: S; hostNow: number; ready: [boolean, boolean]; rematch: [boolean, boolean]; paused: boolean }
+  | { t: 'intent'; from: string; intent: I }
   | { t: 'ready'; from: string; what: 'next' | 'rematch'; game: number; round: number }
   | { t: 'ping'; from: string; id: number; t0: number }
   | { t: 'pong'; from: string; id: number; t0: number; hostNow: number }
-  | { t: 'offer'; from: string; game: number; state: DuelState }
+  | { t: 'offer'; from: string; game: number; state: S }
   | { t: 'bye'; from: string };
+
+export type DuelMsg = NetMsg<DuelState, DuelIntent>;
 
 /** Oyuncular arasındaki kanal. `presence` bu kanalda şu an bağlı olan kullanıcı kimlikleridir (kendisi dahil olabilir). */
 export interface DuelTransport {
   readonly selfId: string;
-  send(msg: DuelMsg): void;
-  onMessage(fn: (m: DuelMsg) => void): void;
+  send(msg: NetMsg): void;
+  onMessage(fn: (m: NetMsg) => void): void;
   onPresence(fn: (ids: string[]) => void): void;
   onStatus(fn: (s: LinkStatus) => void): void;
   /** Kanalı kapatıp yeniden bağlanır (isteğe bağlı) */
@@ -74,7 +112,7 @@ export interface NetState {
   role: Role;
   seat: Seat;
   code: string;
-  mode: DuelMode;
+  mode: RoomMode;
   /** Bu cihazın kanal bağlantısı */
   link: LinkStatus;
   /** Rakip odaya hiç katılmadıysa null */
@@ -90,13 +128,11 @@ export interface NetState {
   game: number;
 }
 
-export interface OnlineDuelOptions {
+export interface OnlineSessionOptions {
   role: Role;
   code: string;
-  mode: DuelMode;
   selfName: string;
   transport: DuelTransport;
-  world: DuelWorld;
   /** İki tarafın aynı veri tabanını kullandığını doğrulamak için sürüm dizgesi */
   version: string;
   clock?: () => number;
@@ -104,21 +140,27 @@ export interface OnlineDuelOptions {
   storage?: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null;
 }
 
+export interface OnlineDuelOptions extends OnlineSessionOptions {
+  mode: DuelMode;
+  world: DuelWorld;
+}
+
 type Listener<T> = (v: T) => void;
 
-export class OnlineDuelSession implements DuelSession, OnlineControls {
+/** Oyundan bağımsız, ev sahibi yetkili iki kişilik çevrimiçi oturum */
+export class OnlineSession<S extends NetGameState, I extends { type: string }> implements OnlineControls {
   readonly seats: Seat[];
   readonly online: OnlineControls = this;
   private readonly role: Role;
   private readonly seat: Seat;
   private readonly t: DuelTransport;
-  private readonly world: DuelWorld;
+  private readonly g: OnlineGame<S, I>;
   private readonly clock: () => number;
-  private readonly storage: OnlineDuelOptions['storage'];
-  private readonly opts: OnlineDuelOptions;
+  private readonly storage: OnlineSessionOptions['storage'];
+  private readonly opts: OnlineSessionOptions;
 
   /** Ev sahibi saatine göre gerçek durum */
-  private state: DuelState | null = null;
+  private state: S | null = null;
   private game = 0;
   /** Konuk için: ev sahibi saati − bu cihazın saati */
   private offset = 0;
@@ -126,7 +168,7 @@ export class OnlineDuelSession implements DuelSession, OnlineControls {
   private bestRttAt = 0;
   private pingId = 0;
   private pings = 0;
-  private view: { src: DuelState; offset: number; out: DuelState } | null = null;
+  private view: { src: S; offset: number; out: S } | null = null;
 
   private oppId: string | null = null;
   private oppName: string | null = null;
@@ -141,24 +183,24 @@ export class OnlineDuelSession implements DuelSession, OnlineControls {
   private hostPaused = false;
   private lastSave = 0;
 
-  private subs = new Set<Listener<DuelState>>();
+  private subs = new Set<Listener<S>>();
   private netSubs = new Set<Listener<NetState>>();
   private net: NetState;
   private timer: ReturnType<typeof setInterval> | null = null;
   private disposed = false;
 
-  constructor(opts: OnlineDuelOptions) {
+  constructor(opts: OnlineSessionOptions, game: OnlineGame<S, I>) {
     this.opts = opts;
+    this.g = game;
     this.role = opts.role;
     this.seat = opts.role === 'host' ? 0 : 1;
     this.seats = [this.seat];
     this.t = opts.transport;
-    this.world = opts.world;
     this.clock = opts.clock || (() => Date.now());
     this.storage = opts.storage === undefined ? (typeof localStorage !== 'undefined' ? localStorage : null) : opts.storage;
     if (this.role === 'host') this.restoreSaved();
     this.net = this.buildNet();
-    this.t.onMessage((m) => this.onMessage(m));
+    this.t.onMessage((m) => this.onMessage(m as NetMsg<S, I>));
     this.t.onPresence((ids) => this.onPresence(ids));
     this.t.onStatus((s) => this.onLink(s));
     if (opts.autoTick !== false) this.timer = setInterval(() => this.tick(), TICK_MS);
@@ -169,7 +211,7 @@ export class OnlineDuelSession implements DuelSession, OnlineControls {
   /** Maç başladı mı? (rakip katılmadan önce false) */
   hasState(): boolean { return !!this.state; }
 
-  getState(): DuelState {
+  getState(): S {
     const s = this.state;
     if (!s) throw new Error('Maç henüz başlamadı');
     if (this.role === 'host' || !this.offset) return s;
@@ -179,13 +221,13 @@ export class OnlineDuelSession implements DuelSession, OnlineControls {
     return out;
   }
 
-  subscribe(fn: Listener<DuelState>) { this.subs.add(fn); return () => { this.subs.delete(fn); }; }
+  subscribe(fn: Listener<S>) { this.subs.add(fn); return () => { this.subs.delete(fn); }; }
 
-  send(intent: DuelIntent) {
+  send(intent: I | { type: 'next' }) {
     if (!this.state || this.ended) return;
     if (intent.type === 'next') { this.markReady(this.seat); return; }
-    const own = { ...intent, seat: this.seat } as DuelIntent;
-    if (this.role === 'host') { if (!this.isPaused()) this.apply({ ...own, now: this.clock() }); }
+    const own = { ...intent, seat: this.seat } as I;
+    if (this.role === 'host') { if (!this.isPaused()) this.apply({ ...own, now: this.clock() } as GameAction<I>); }
     else this.t.send({ t: 'intent', from: this.t.selfId, intent: own });
   }
 
@@ -257,7 +299,7 @@ export class OnlineDuelSession implements DuelSession, OnlineControls {
 
   /* ---------------- Gelen mesajlar ---------------- */
 
-  private onMessage(m: DuelMsg) {
+  private onMessage(m: NetMsg<S, I>) {
     if (this.disposed || !m || m.from === this.t.selfId) return;
     if (this.oppId && m.from !== this.oppId && m.t !== 'hello') return;
     switch (m.t) {
@@ -273,10 +315,11 @@ export class OnlineDuelSession implements DuelSession, OnlineControls {
       case 'pong': return this.onPong(m);
       case 'intent': {
         if (this.role !== 'host' || !this.state || this.ended || this.isPaused()) return;
-        const i = m.intent;
-        if (!i || (i.type !== 'pick' && i.type !== 'guess' && i.type !== 'next')) return;
+        const i = m.intent as { type?: unknown } | null;
+        if (!i || typeof i !== 'object' || typeof i.type !== 'string') return;
         if (i.type === 'next') return this.markReady(1);
-        return this.apply({ ...i, seat: 1, now: this.clock() } as DuelAction);
+        if (!this.g.intentTypes.includes(i.type)) return;
+        return this.apply({ ...i, seat: 1, now: this.clock() } as GameAction<I>);
       }
       case 'ready':
         if (this.role !== 'host' || !this.state || m.game !== this.game) return;
@@ -284,10 +327,10 @@ export class OnlineDuelSession implements DuelSession, OnlineControls {
         else this.markRematch(1);
         return;
       case 'offer':
-        if (this.role !== 'host' || !validState(m.state)) return;
+        if (this.role !== 'host' || !this.g.validate(m.state)) return;
         if (!this.state || m.game > this.game || (m.game === this.game && m.state.rev > this.state.rev)) {
           this.game = m.game;
-          this.state = restartTimer(m.state, this.clock());
+          this.state = this.g.restartTimer(m.state, this.clock());
           this.ready = [false, false];
           this.afterChange(true);
         }
@@ -296,7 +339,7 @@ export class OnlineDuelSession implements DuelSession, OnlineControls {
     }
   }
 
-  private onHello(m: Extract<DuelMsg, { t: 'hello' }>) {
+  private onHello(m: Extract<NetMsg<S, I>, { t: 'hello' }>) {
     if (m.role === this.role) return; // aynı rolde ikinci sekme: yoksay
     if (this.oppId && m.from !== this.oppId) return; // odada zaten başka bir rakip var
     this.oppId = m.from;
@@ -311,7 +354,7 @@ export class OnlineDuelSession implements DuelSession, OnlineControls {
     if (this.role === 'host') {
       if (!this.state) {
         this.game = 1;
-        this.state = newDuel(this.opts.mode, [this.opts.selfName, this.oppName], this.clock());
+        this.state = this.g.start([this.opts.selfName, this.oppName], this.clock());
         this.afterChange(true);
       } else {
         // İsim değiştiyse güncelle (ör. konuk yeniden girdi)
@@ -321,12 +364,12 @@ export class OnlineDuelSession implements DuelSession, OnlineControls {
       }
     } else if (this.state) {
       // Ev sahibi (yeniden) geldi: elimizdeki son durumu sun; onunki daha yeniyse yoksayar.
-      this.t.send({ t: 'offer', from: this.t.selfId, game: this.game, state: this.state });
+      this.t.send({ t: 'offer', from: this.t.selfId, game: this.game, state: this.state } as NetMsg);
     }
     this.emitNet();
   }
 
-  private onPong(m: Extract<DuelMsg, { t: 'pong' }>) {
+  private onPong(m: Extract<NetMsg<S, I>, { t: 'pong' }>) {
     if (this.role !== 'guest') return;
     const now = this.clock();
     const rtt = now - m.t0;
@@ -340,8 +383,8 @@ export class OnlineDuelSession implements DuelSession, OnlineControls {
     }
   }
 
-  private onState(m: Extract<DuelMsg, { t: 'state' }>) {
-    if (this.role !== 'guest' || !validState(m.state)) return;
+  private onState(m: Extract<NetMsg<S, I>, { t: 'state' }>) {
+    if (this.role !== 'guest' || !this.g.validate(m.state)) return;
     this.oppId = m.from;
     if (!this.oppPresent) this.setOppPresent(true);
     const newer = !this.state || m.game > this.game || (m.game === this.game && m.state.rev >= this.state.rev);
@@ -415,7 +458,7 @@ export class OnlineDuelSession implements DuelSession, OnlineControls {
     else if (!shouldPause && this.pauseStart !== null) {
       const away = now - this.pauseStart;
       this.pauseStart = null;
-      this.state = shiftDeadline(this.state, away);
+      this.state = this.g.shiftDeadline(this.state, away);
       this.afterChange(true);
     }
   }
@@ -446,15 +489,15 @@ export class OnlineDuelSession implements DuelSession, OnlineControls {
       this.game += 1;
       this.rematchReq = [false, false];
       this.ready = [false, false];
-      this.state = newDuel(this.state.mode, this.state.names, this.clock());
+      this.state = this.g.start(this.state.names, this.clock());
       this.afterChange(true);
     } else { this.broadcast(); this.emitNet(); }
   }
 
-  private apply(a: DuelAction) {
+  private apply(a: GameAction<I>) {
     const s = this.state;
     if (!s) return;
-    const next = reduce(s, a, this.world);
+    const next = this.g.reduce(s, a);
     if (next === s) return;
     const resetReady = next.phase !== s.phase || next.round !== s.round;
     this.state = next;
@@ -471,7 +514,8 @@ export class OnlineDuelSession implements DuelSession, OnlineControls {
 
   private broadcast() {
     if (this.role !== 'host' || !this.state || this.link !== 'online') return;
-    this.t.send({ t: 'state', from: this.t.selfId, game: this.game, state: this.state, hostNow: this.clock(), ready: this.ready, rematch: this.rematchReq, paused: this.pauseStart !== null });
+    const state = this.g.publicView ? this.g.publicView(this.state) : this.state;
+    this.t.send({ t: 'state', from: this.t.selfId, game: this.game, state, hostNow: this.clock(), ready: this.ready, rematch: this.rematchReq, paused: this.pauseStart !== null });
   }
 
   /* ---------------- Kayıt (yalnızca ev sahibi) ---------------- */
@@ -479,31 +523,31 @@ export class OnlineDuelSession implements DuelSession, OnlineControls {
   private save(now: number) {
     if (this.role !== 'host' || !this.storage || !this.state) return;
     this.lastSave = now;
-    try { this.storage.setItem(SAVE_KEY, JSON.stringify({ code: this.opts.code, game: this.game, state: this.state, at: now })); } catch { /* yoksay */ }
+    try { this.storage.setItem(this.g.saveKey, JSON.stringify({ code: this.opts.code, game: this.game, state: this.state, at: now })); } catch { /* yoksay */ }
   }
 
   private restoreSaved() {
     if (!this.storage) return;
     try {
-      const v = JSON.parse(this.storage.getItem(SAVE_KEY) || 'null');
+      const v = JSON.parse(this.storage.getItem(this.g.saveKey) || 'null');
       const now = this.clock();
-      if (v && v.code === this.opts.code && validState(v.state) && v.state.phase !== 'over' && typeof v.at === 'number' && now - v.at < SAVE_MAX_AGE) {
+      if (v && v.code === this.opts.code && this.g.validate(v.state) && v.state.phase !== 'over' && typeof v.at === 'number' && now - v.at < SAVE_MAX_AGE) {
         this.game = Number(v.game) || 1;
-        this.state = restartTimer(v.state, now);
+        this.state = this.g.restartTimer(v.state, now);
         this.oppName = v.state.names[1];
       }
     } catch { /* yoksay */ }
   }
 
   private clearSaved() {
-    try { if (this.role === 'host') this.storage?.removeItem(SAVE_KEY); } catch { /* yoksay */ }
+    try { if (this.role === 'host') this.storage?.removeItem(this.g.saveKey); } catch { /* yoksay */ }
   }
 
   /* ---------------- Yayın ---------------- */
 
   private buildNet(): NetState {
     return {
-      role: this.role, seat: this.seat, code: this.opts.code, mode: this.state?.mode || this.opts.mode, link: this.link,
+      role: this.role, seat: this.seat, code: this.opts.code, mode: this.g.mode, link: this.link,
       opponent: this.oppName === null ? null : { name: this.oppName, present: this.oppPresent },
       pausedSince: this.role === 'host' ? this.pauseStart : this.guestPauseSince(),
       ended: this.ended, ready: this.ready, rematch: this.rematchReq, game: this.game,
@@ -532,6 +576,26 @@ export class OnlineDuelSession implements DuelSession, OnlineControls {
     const s = this.getState();
     for (const fn of this.subs) fn(s);
   }
+}
+
+/* ------------------------------ Düello bağdaştırıcısı ------------------------------ */
+
+export function duelGame(mode: DuelMode, world: DuelWorld): OnlineGame<DuelState, DuelIntent> {
+  return {
+    mode,
+    saveKey: SAVE_KEY,
+    intentTypes: ['pick', 'guess'],
+    start: (names, now) => newDuel(mode, names, now),
+    reduce: (s, a) => reduce(s, a as DuelAction, world),
+    restartTimer,
+    shiftDeadline,
+    validate: validState,
+  };
+}
+
+/** Oda kodlu çevrimiçi düello ("2 Takım, 1 Futbolcu" / "1 Takım, 1 Milliyet, 1 Futbolcu") */
+export class OnlineDuelSession extends OnlineSession<DuelState, DuelIntent> implements DuelSession {
+  constructor(opts: OnlineDuelOptions) { super(opts, duelGame(opts.mode, opts.world)); }
 }
 
 /** Ağdan gelen durumun en temel biçim denetimi (bozuk/eski sürüm mesajlarına karşı) */

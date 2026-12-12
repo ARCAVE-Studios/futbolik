@@ -147,8 +147,9 @@ export default function App() {
 
       <main className="screen" key={screen}>
         {screen === 'start' && <StartScreen bank={bank} initial={settings} history={history} onStart={start} onClearHistory={() => { clearHistory(); setHistory([]); }}
-          onDaily={() => setScreen('daily')} dailyDone={daily.some((r) => r.date === today)} onHL={() => setScreen('hl')} onGF={() => setScreen('gf')} onKP={() => setScreen('kp')} onDuel={(m) => { setDuelMode(m); setScreen('duel'); }} />}
-        {screen === 'duel' && <Duel key={duelMode} mode={duelMode} defaultNames={settings.names} startOnline={!!onlineIntent} joinCode={onlineIntent?.code} onActiveChange={setDuelActive} onHome={() => setScreen('start')} />}
+          onDaily={() => setScreen('daily')} dailyDone={daily.some((r) => r.date === today)} onHL={() => setScreen('hl')} onGF={() => setScreen('gf')} onKP={() => setScreen('kp')} onDuel={(m) => { setDuelMode(m); setScreen('duel'); }}
+          onOnline={supabaseEnabled ? () => { setOnlineIntent({ code: null, mode: 'yakin' }); setScreen('duel'); } : undefined} />}
+        {screen === 'duel' && <Duel key={duelMode + (onlineIntent?.mode || '')} mode={duelMode} roomMode={onlineIntent?.mode} defaultNames={settings.names} startOnline={!!onlineIntent} joinCode={onlineIntent?.code} onActiveChange={setDuelActive} onHome={() => setScreen('start')} />}
         {screen === 'kp' && <CareerPath onActiveChange={setKpActive} />}
         {screen === 'gf' && <Mystery defaultName={settings.names[0]} onActiveChange={setGfActive} />}
         {screen === 'hl' && <HigherLower defaultName={settings.names[0]} onActiveChange={setHlActive} />}

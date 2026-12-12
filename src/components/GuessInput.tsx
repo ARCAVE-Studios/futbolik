@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { parseNumber, formatNumber } from '../lib/number';
 
-export function GuessInput({ playerName, unit, onSubmit }: { playerName: string; unit: string; onSubmit: (v: number) => void }) {
+export function GuessInput({ playerName, unit, onSubmit, note }: { playerName: string; unit: string; onSubmit: (v: number) => void; note?: string }) {
   const [raw, setRaw] = useState('');
   const [touched, setTouched] = useState(false);
   const [masked, setMasked] = useState(false);
@@ -35,7 +35,7 @@ export function GuessInput({ playerName, unit, onSubmit }: { playerName: string;
             ? <span className="err">Geçerli bir sayı gir. Örnek: 127,5 · 1.246 · 88</span>
             : <>Ondalık için virgül (7,69), binlik için nokta (1.246) kullanabilirsin.</>}
       </p>
-      <p className="privacy-note">Rakibin ekranı görmesin. Gönderdiğinde tahminin gizlenir ve cihaz rakibine geçer.</p>
+      <p className="privacy-note">{note ?? 'Rakibin ekranı görmesin. Gönderdiğinde tahminin gizlenir ve cihaz rakibine geçer.'}</p>
       <button className="btn primary big" type="submit" disabled={parsed === null}>Tahmini kilitle</button>
     </form>
   );
