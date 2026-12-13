@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEconomy } from '../contexts/EconomyContext';
+import { streakOutcome } from '../lib/economy';
 import { createPortal } from 'react-dom';
 import { DIFFICULTY_LABEL } from '../types';
 import { GROUP_LABEL, PENDING_CATEGORIES, STAT_SETS, STAT_SET, type CmpGroup, type Entity, type StatSource } from '../data/compare';
@@ -163,6 +165,7 @@ const fmtDate = (iso: string, withTime = false) => {
 };
 
 export function HigherLower({ defaultName, onActiveChange }: { defaultName: string; onActiveChange: (active: boolean) => void }) {
+  const { award } = useEconomy();
   const legacy = useMemo(loadHL, []);
   const [store, setStore] = useState<StreakStore>(loadStreak);
   const [view, setView] = useState<View>('home');
@@ -194,6 +197,7 @@ export function HigherLower({ defaultName, onActiveChange }: { defaultName: stri
     const rec: StreakGame = { id: `${Date.now()}`, player: g.player, pkey: g.pkey, streak: g.streak, at, day: istanbulDateKey(), ranked: g.ranked, ended, wrong };
     const r = recordGame(rec, g.log.map((a) => a.q.id));
     setStore(r.store);
+    award(streakOutcome(g.streak));
     if (g.ranked && onlineWritable(online) && online.conn) {
       const conn = online.conn;
       setOnline((s) => ({ ...s, submit: 'pending' }));
@@ -729,7 +733,7 @@ function Leaderboard({ players, online, currentKey, today }: { players: PlayerPr
               {rows.map((r) => (
                 <tr key={r.key} className={`${r.rank <= 3 ? `top top${r.rank}` : ''}${r.key === meKey ? ' me' : ''}`} data-testid="lb-row">
                   <td className="num"><span className="sk-rank">{r.rank}</span></td>
-                  <td className="sk-pname"><PlayerCell name={r.name} avatar={r.avatar} team={r.team} online={isOnline} me={r.key === meKey} /></td>
+                  <td className="sk-pname"><PlayerCell name={r.name} avatar={r.avatar} team={r.team} look={r.look} online={isOnline} me={r.key === meKey} /></td>
                   <td className="num"><b className="sk-lbstreak">{r.streak}</b></td>
                   <td className="num">{r.games}</td>
                   <td className="nowrap">{fmtDate(r.at)}</td>

@@ -12,6 +12,8 @@ import { AccountButton } from './components/Account';
 import { AuthDialog } from './components/AuthDialog';
 import { ProfileSetup } from './components/ProfileSetup';
 import { DailyJokerDialog, JokerChip } from './components/Jokers';
+import { CurrencyChip, RewardToasts, Shop } from './components/Shop';
+import { useEconomy } from './contexts/EconomyContext';
 import { useAuth } from './contexts/AuthContext';
 import { installTapSounds, sfx } from './lib/fx';
 import { DailyScreen, ShareCard } from './components/Daily';
@@ -27,7 +29,7 @@ import { DEFAULT_QUESTIONS } from './data/questions';
 import { loadDaily, saveDaily, type DailyRecord } from './data/dailyStore';
 import { dailyQuestions, istanbulDateKey } from './lib/daily';
 
-type Screen = 'start' | 'play' | 'end' | 'admin' | 'daily' | 'hl' | 'gf' | 'duel' | 'kp' | 'cw';
+type Screen = 'start' | 'play' | 'end' | 'admin' | 'daily' | 'hl' | 'gf' | 'duel' | 'kp' | 'cw' | 'shop';
 
 interface Game {
   settings: GameSettings; questions: Question[]; index: number; phase: Phase; pending: number | null; results: RoundResult[];
@@ -72,6 +74,7 @@ export default function App() {
   const [lastDaily, setLastDaily] = useState<DailyRecord | null>(null);
   const today = useIstanbulDay();
   const auth = useAuth();
+  const economy = useEconomy();
   // Günün soruları herkes için aynı olsun diye kullanıcının düzenlediği banka değil, yerleşik banka kullanılır.
   const todayQuestions = useMemo(() => dailyQuestions(today, DEFAULT_QUESTIONS), [today]);
 
@@ -113,6 +116,8 @@ export default function App() {
       const winner = sc[0] === sc[1] ? null : sc[0] > sc[1] ? 0 : 1;
       const rec: GameRecord = { id: String(Date.now()), date: new Date().toISOString(), names: game.settings.names, scores: sc, rounds: game.results.length, winner, mode: game.mode };
       setHistory(addHistory(rec));
+      // Aynı cihazda iki kişilik oyun: kimin kazandığı cihaza göre belli değil, bitirme ödülü
+      economy.award('local');
       if (game.mode === 'daily' && game.dailyKey) {
         const already = loadDaily().find((r) => r.date === game.dailyKey);
         const drec: DailyRecord = { date: game.dailyKey, names: game.settings.names, scores: sc, winner, marks: game.results.map((r) => r.points), completedAt: new Date().toISOString() };
@@ -138,6 +143,7 @@ export default function App() {
           <span>Yakın Olan Kazanır</span>
         </button>
         <nav>
+          {!playing && <CurrencyChip on={screen === 'shop'} onOpen={() => setScreen(screen === 'shop' ? 'start' : 'shop')} />}
           {!playing && <JokerChip />}
           <AccountButton />
           <SoundToggle />
@@ -180,6 +186,7 @@ export default function App() {
               onReplay={() => { setGame(null); setScreen('daily'); }} onNewSetup={() => { setGame(null); setScreen('start'); }} />
           </>
         )}
+        {screen === 'shop' && <Shop />}
         {screen === 'admin' && <Admin bank={bank} onChange={updateBank} onReset={() => setBank(resetQuestions())} />}
       </main>
 
@@ -190,6 +197,7 @@ export default function App() {
       <ConfirmDialog open={quitOpen} title="Oyundan çıkılsın mı?" body={screen === 'cw' ? 'İlerlemen kaydedildi; bu bulmacaya kaldığın yerden devam edebilirsin.' : screen === 'duel' && onlineLive ? 'Maçtan çıkarsan maçı hükmen kaybedersin; rakibin kazanır.' : screen === 'hl' ? 'Oyun burada biter; ulaştığın seri kaydedilir.' : screen === 'gf' || screen === 'duel' || screen === 'kp' ? 'Bu oyun yarıda kalır; skor kaydedilmez.' : 'Bu oyunun skoru kaydedilmeyecek.'} confirmLabel="Oyundan çık" danger
         onCancel={() => setQuitOpen(false)} onConfirm={() => { setQuitOpen(false); setGame(null); setHlActive(false); setGfActive(false); setDuelActive(false); setKpActive(false); setCwActive(false); setScreen('start'); }} />
       <AuthDialog />
+      <RewardToasts />
       {/* Oyun sürerken karşılama penceresi araya girmesin; oyun bitince açılır */}
       <ProfileSetup hidden={playing} />
       {/* Günlük joker: oyun sürerken ya da giriş/profil penceresi açıkken araya girmez */}

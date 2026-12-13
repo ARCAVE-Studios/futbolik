@@ -8,8 +8,10 @@
  * seçimleri geçersiz kılar (bilinmeyen kimlik baş harflere düşer). Yeni avatar ya da takım eklemek güvenlidir.
  */
 import { LEAGUES, type DuelTeam } from './leagues';
+import { GEM_AVATAR_ITEMS, GOLD_AVATAR_ITEMS } from './shop';
 
-export interface AvatarDef { id: string; label: string; bg: string }
+/** tier: free = herkese açık, gold / gem = mağazadan alınır (src/data/shop.ts) */
+export interface AvatarDef { id: string; label: string; bg: string; tier?: 'free' | 'gold' | 'gem' }
 
 export const AVATARS: AvatarDef[] = [
   { id: 'top', label: 'Top', bg: '#12b886' },
@@ -30,7 +32,17 @@ export const AVATARS: AvatarDef[] = [
   { id: 'kartlar', label: 'Kartlar', bg: '#5c7cfa' },
 ];
 
-const AVATAR_BY_ID = new Map(AVATARS.map((a) => [a.id, a]));
+/** Mağaza avatarları: çizimleri kendi arka planını çizer (bg yalnızca yedek renktir) */
+const SHOP_BG: Record<string, string> = {
+  'altin-top': '#f5a623', 'ates-topu': '#e8590c', 'buz-kupa': '#4dabf7', 'yildirim-gol': '#1b2a4a', 'gece-stadi': '#0b1d3a', 'kral-taci': '#5f3dc4',
+  'elmas-top': '#3bc9db', 'kuyruklu-yildiz': '#1c1f4a', 'galaksi-top': '#2b1055', 'efsane-kupa': '#7a4a00',
+};
+export const SHOP_AVATARS: AvatarDef[] = [
+  ...GOLD_AVATAR_ITEMS.map((i) => ({ id: i.ref, label: i.name, bg: SHOP_BG[i.ref] ?? '#1f3447', tier: 'gold' as const })),
+  ...GEM_AVATAR_ITEMS.map((i) => ({ id: i.ref, label: i.name, bg: SHOP_BG[i.ref] ?? '#1f3447', tier: 'gem' as const })),
+];
+
+const AVATAR_BY_ID = new Map([...AVATARS, ...SHOP_AVATARS].map((a) => [a.id, a]));
 export const avatarById = (id: string | null | undefined): AvatarDef | null => (id ? AVATAR_BY_ID.get(id) ?? null : null);
 
 /**

@@ -4,6 +4,8 @@
  * Tasarım yalnızca tipografi, renk, kart ve soyut saha çizgilerinden oluşur.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEconomy } from '../contexts/EconomyContext';
+import { scoreOutcome } from '../lib/economy';
 import { confettiBurst, confettiParty, pulseClass, sfx } from '../lib/fx';
 import { Counter } from './common';
 import { PlayerCell } from './Avatar';
@@ -72,6 +74,7 @@ interface Game {
 interface EndInfo { rec: MysteryGameRec; done: RoundSummary[]; prevBest: number; newRecord: boolean; level: MysteryLevel }
 
 export function Mystery({ defaultName, onActiveChange }: { defaultName: string; onActiveChange: (active: boolean) => void }) {
+  const { award } = useEconomy();
   const [store, setStore] = useState<MysteryStore>(loadMystery);
   const [view, setView] = useState<View>('home');
   const [tab, setTab] = useState<Tab>('play');
@@ -105,6 +108,7 @@ export function Mystery({ defaultName, onActiveChange }: { defaultName: string; 
     const rec: MysteryGameRec = { id: `${Date.now()}`, player: g.player, pkey: g.pkey, level: g.level, score: sum.total, correct: sum.correct, wrong: sum.wrongGuesses, notFound: sum.notFound, at, day: istanbulDateKey() };
     const r = recordMystery(rec);
     setStore(r.store);
+    award(scoreOutcome(sum.total, MAX_SCORE));
     if (writable(online) && online.conn) {
       const conn = online.conn;
       setOnline((s) => ({ ...s, submit: 'pending' }));
@@ -557,7 +561,7 @@ function MysteryBoard({ store, online, currentKey }: { store: MysteryStore; onli
               {rows.map((x) => (
                 <tr key={x.key} className={`${x.rank <= 3 ? `top top${x.rank}` : ''}${x.key === meKey ? ' me' : ''}`}>
                   <td className="num"><span className="sk-rank">{x.rank}</span></td>
-                  <td className="sk-pname"><PlayerCell name={x.name} avatar={x.avatar} team={x.team} online={isOnline} me={x.key === meKey} /></td>
+                  <td className="sk-pname"><PlayerCell name={x.name} avatar={x.avatar} team={x.team} look={x.look} online={isOnline} me={x.key === meKey} /></td>
                   <td className="num"><b className="sk-lbstreak">{x.score}</b><small className="muted">/{MAX_SCORE}</small></td>
                   <td className="num">{x.games}</td>
                   <td className="nowrap">{fmtDate(x.at)}</td>

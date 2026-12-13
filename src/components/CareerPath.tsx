@@ -3,6 +3,8 @@
  * GÖRSEL KURALI: futbolcu fotoğrafı, avatar, silüet, kulüp arması veya forma görseli YOKTUR; yalnızca metin ve kartlar.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEconomy } from '../contexts/EconomyContext';
+import { scoreOutcome } from '../lib/economy';
 import { confettiBurst, confettiParty, pulseClass, sfx } from '../lib/fx';
 import { Counter } from './common';
 import { CAREER_AS_OF, CAREER_PLAYERS, CAREER_COUNTS } from '../data/careerPath';
@@ -29,6 +31,7 @@ interface Game { level: CareerLevel; list: CareerPlayer[]; index: number; round:
 interface EndInfo { done: RoundSummary[]; level: CareerLevel; prevBest: number; newRecord: boolean }
 
 export function CareerPath({ onActiveChange }: { onActiveChange: (active: boolean) => void }) {
+  const { award } = useEconomy();
   const [store, setStore] = useState<CareerStore>(loadCareer);
   const [view, setView] = useState<View>('home');
   const [tab, setTab] = useState<Tab>('daily');
@@ -63,6 +66,7 @@ export function CareerPath({ onActiveChange }: { onActiveChange: (active: boolea
     const sum = summarize(g.done);
     const r = recordGame({ id: `${Date.now()}`, level: g.level, score: sum.total, correct: sum.correct, at: new Date().toISOString() });
     setStore(r.store);
+    award(scoreOutcome(sum.total, MAX_SCORE));
     setEnd({ done: g.done, level: g.level, prevBest: r.prevBest, newRecord: r.newRecord });
     setGame(null);
     setView('end');
@@ -74,6 +78,7 @@ export function CareerPath({ onActiveChange }: { onActiveChange: (active: boolea
     if (r.status !== 'playing') {
       const res = recordDaily({ date: today, qid: r.qid, foundAt: r.foundAt, total: r.total, marks: r.marks, at: new Date().toISOString() });
       setStore(res.store);
+      award(r.status === 'won' ? 'win' : 'lose');
     }
   };
 

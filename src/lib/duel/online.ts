@@ -24,6 +24,7 @@
 import { newDuel, reduce, restartTimer, shiftDeadline, type DuelAction, type DuelIntent, type DuelMode, type DuelState, type DuelWorld, type Seat } from './engine';
 import type { DuelSession, OnlineControls } from './local';
 import { cleanAvatarId, cleanTeamId } from '../../data/profileOptions';
+import { NO_LOOK, cleanLook, type Look } from '../../data/shop';
 import { validFreezeFields } from '../jokers';
 
 /** Oda modları: iki düello modu + "Yakın Olan Kazanır" (sayı tahmini). Veri tabanındaki duel_rooms.mode ile aynı. */
@@ -97,7 +98,7 @@ export type Role = 'host' | 'guest';
 export type LinkStatus = 'connecting' | 'online' | 'offline';
 
 export type NetMsg<S = unknown, I = unknown> =
-  | { t: 'hello'; from: string; role: Role; name: string; ver: string; proto: number; reply?: boolean; avatar?: string | null; team?: string | null }
+  | { t: 'hello'; from: string; role: Role; name: string; ver: string; proto: number; reply?: boolean; avatar?: string | null; team?: string | null; look?: Look }
   | { t: 'state'; from: string; game: number; state: S; hostNow: number; ready: [boolean, boolean]; rematch: [boolean, boolean]; paused: boolean }
   | { t: 'intent'; from: string; intent: I }
   | { t: 'ready'; from: string; what: 'next' | 'rematch'; game: number; round: number }
@@ -128,7 +129,7 @@ export interface NetState {
   /** Bu cihazın kanal bağlantısı */
   link: LinkStatus;
   /** Rakip odaya hiç katılmadıysa null */
-  opponent: { name: string; present: boolean; avatar: string | null; team: string | null } | null;
+  opponent: { name: string; present: boolean; avatar: string | null; team: string | null; look: Look } | null;
   /** Oyun duraklatıldıysa başladığı an (bu cihazın saati); duraklama yoksa null */
   pausedSince: number | null;
   /** Maç bağlantı yüzünden bittiyse nedeni */
@@ -154,6 +155,8 @@ export interface OnlineSessionOptions {
   /** Profildeki hazır avatar ve tutulan takım (rakibe "hello" ile gönderilir; yalnızca görünüm) */
   selfAvatar?: string | null;
   selfTeam?: string | null;
+  /** Takılı çerçeve / rozet / isim efekti (yalnızca görünüm) */
+  selfLook?: Look;
   transport: DuelTransport;
   /** İki tarafın aynı veri tabanını kullandığını doğrulamak için sürüm dizgesi */
   version: string;
@@ -196,6 +199,7 @@ export class OnlineSession<S extends NetGameState, I extends { type: string }> i
   private oppName: string | null = null;
   private oppAvatar: string | null = null;
   private oppTeam: string | null = null;
+  private oppLook: Look = NO_LOOK;
   private oppPresent = false;
   private link: LinkStatus = 'connecting';
   private pauseStart: number | null = null;
@@ -375,6 +379,7 @@ export class OnlineSession<S extends NetGameState, I extends { type: string }> i
     // Rakipten gelen değer güvenilmez: yalnızca bilinen avatar/takım kimlikleri kabul edilir
     this.oppAvatar = cleanAvatarId(m.avatar);
     this.oppTeam = cleanTeamId(m.team);
+    this.oppLook = cleanLook(m.look);
     this.setOppPresent(true);
     if (m.ver !== this.opts.version || m.proto !== PROTOCOL) {
       this.ended = 'version';
@@ -474,7 +479,7 @@ export class OnlineSession<S extends NetGameState, I extends { type: string }> i
 
   private sendHello(reply: boolean) {
     if (this.link !== 'online') return;
-    this.t.send({ t: 'hello', from: this.t.selfId, role: this.role, name: this.opts.selfName, ver: this.opts.version, proto: PROTOCOL, reply, avatar: this.opts.selfAvatar ?? null, team: this.opts.selfTeam ?? null });
+    this.t.send({ t: 'hello', from: this.t.selfId, role: this.role, name: this.opts.selfName, ver: this.opts.version, proto: PROTOCOL, reply, avatar: this.opts.selfAvatar ?? null, team: this.opts.selfTeam ?? null, look: this.opts.selfLook ?? NO_LOOK });
   }
 
   /* ---------------- Ev sahibi: duraklatma, hazır, rövanş ---------------- */
@@ -598,7 +603,7 @@ export class OnlineSession<S extends NetGameState, I extends { type: string }> i
   private buildNet(): NetState {
     return {
       role: this.role, seat: this.seat, code: this.opts.code, mode: this.g.mode, link: this.link,
-      opponent: this.oppName === null ? null : { name: this.oppName, present: this.oppPresent, avatar: this.oppAvatar, team: this.oppTeam },
+      opponent: this.oppName === null ? null : { name: this.oppName, present: this.oppPresent, avatar: this.oppAvatar, team: this.oppTeam, look: this.oppLook },
       pausedSince: this.role === 'host' ? this.pauseStart : this.guestPauseSince(),
       ended: this.ended, ready: this.ready, rematch: this.rematchReq, game: this.game,
       live: !!this.state && this.state.phase !== 'over' && !this.ended,

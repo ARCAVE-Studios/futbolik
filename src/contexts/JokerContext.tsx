@@ -13,7 +13,7 @@ import { useAuth } from './AuthContext';
 import { getSupabase } from '../lib/supabase';
 import { istanbulDateKey } from '../lib/daily';
 import {
-  claimGuestDaily, loadGuestJokers, parseServerJokers, saveGuestJokers, spendGuest, welcomeGuest,
+  MAX_JOKERS, claimGuestDaily, loadGuestJokers, parseServerJokers, saveGuestJokers, spendGuest, welcomeGuest,
   type JokerCounts, type JokerKind,
 } from '../lib/jokers';
 
@@ -38,6 +38,10 @@ export interface JokerValue {
   closeDaily(later?: boolean): void;
   /** Kullanıcı "sonra" dedi mi (bu oturum) */
   snoozed: boolean;
+  /** Misafir envanterine joker ekler (mağazadan altınla alınca) */
+  grantGuest(kind: JokerKind, qty: number): void;
+  /** Hesap envanterini sunucudan yeniden okur (mağazadan alınca sunucu zaten ekledi) */
+  reload(): Promise<void>;
 }
 
 const JokerContext = createContext<JokerValue | null>(null);
@@ -158,18 +162,25 @@ export function JokerProvider({ children }: { children: ReactNode }) {
     return true;
   }, [useAccount, uid, refresh]);
 
+  const grantGuest = useCallback((kind: JokerKind, qty: number) => {
+    const cur = loadGuestJokers();
+    const next = { ...cur, counts: { ...cur.counts, [kind]: Math.min(MAX_JOKERS, cur.counts[kind] + Math.max(0, Math.floor(qty))) } };
+    setGuest((g) => ({ ...g, s: saveGuestJokers(next) }));
+  }, []);
+  const reload = useCallback(async () => { if (uid) await refresh(uid); }, [uid, refresh]);
+
   const openDaily = useCallback(() => setDailyOpen(true), []);
   const closeDaily = useCallback((later?: boolean) => { setDailyOpen(false); if (later) setSnoozed(true); }, []);
 
   const value = useMemo<JokerValue>(() => ({
-    ready, counts, source: useAccount ? 'account' : 'device', claimedToday, welcomed, claimDaily, spend, dailyOpen, openDaily, closeDaily, snoozed,
-  }), [ready, counts, useAccount, claimedToday, welcomed, claimDaily, spend, dailyOpen, openDaily, closeDaily, snoozed]);
+    ready, counts, source: useAccount ? 'account' : 'device', claimedToday, welcomed, claimDaily, spend, dailyOpen, openDaily, closeDaily, snoozed, grantGuest, reload,
+  }), [ready, counts, useAccount, claimedToday, welcomed, claimDaily, spend, dailyOpen, openDaily, closeDaily, snoozed, grantGuest, reload]);
   return <JokerContext.Provider value={value}>{children}</JokerContext.Provider>;
 }
 
 /** Sağlayıcı dışında (testler) boş, harcanamaz bir envanter döner */
 const NONE: JokerValue = {
   ready: false, counts: { freeze: 0, letter: 0 }, source: 'device', claimedToday: true, welcomed: false,
-  claimDaily: async () => '', spend: () => false, dailyOpen: false, openDaily: () => {}, closeDaily: () => {}, snoozed: false,
+  claimDaily: async () => '', spend: () => false, dailyOpen: false, openDaily: () => {}, closeDaily: () => {}, snoozed: false, grantGuest: () => {}, reload: async () => {},
 };
 export const useJokers = () => useContext(JokerContext) ?? NONE;

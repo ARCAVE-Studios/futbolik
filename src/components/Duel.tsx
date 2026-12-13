@@ -20,6 +20,7 @@ import type { NetState, RoomMode } from '../lib/duel/online';
 import { supabaseEnabled } from '../lib/supabase';
 import { OnlineDuel } from './OnlineDuel';
 import { SeatName, useSeatProfiles } from './Avatar';
+import { useEconomy } from '../contexts/EconomyContext';
 import { FreezeButton } from './Jokers';
 import { frozenLeft, timeLeft } from '../lib/jokers';
 
@@ -446,7 +447,10 @@ function ResultStage({ s, now, session, net }: { s: DuelState; now: number; sess
 
 function DuelOver({ s, net, me, onReplay, onHome }: { s: DuelState; net: NetState | null; me: Seat | null; onReplay: () => void; onHome: () => void }) {
   const lost = me !== null && s.winner !== null && s.winner !== me;
+  const { award } = useEconomy();
   useEffect(() => {
+    // Maç ödülü (bileşen her maç sonunda bir kez açılır; rövanş yeni bir maç sonudur)
+    award(net && me !== null ? (s.winner === null ? 'online-draw' : s.winner === me ? 'online-win' : 'online-lose') : 'local');
     if (lost) { sfx.wrong(); return; }
     sfx.win();
     if (s.winner !== null) { const t = setTimeout(confettiParty, 250); return () => clearTimeout(t); }
