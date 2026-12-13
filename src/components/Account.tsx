@@ -7,7 +7,7 @@ const MENU_W = 240;
 
 /** Üst çubuktaki hesap düğmesi: girişte kullanıcının resmi + adı ve çıkış menüsü, değilse “Giriş yap”. */
 export function AccountButton() {
-  const { enabled, ready, user, signIn, signOut, error, profile, openProfile } = useAuth();
+  const { enabled, ready, user, signIn, signOut, error, profile, profileError, openProfile } = useAuth();
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -62,7 +62,8 @@ export function AccountButton() {
             </div>
           )}
           <p className="muted small">Skorların çevrimiçi liderlik tablolarına bu adla yazılır.</p>
-          {profile && <button type="button" role="menuitem" className="btn ghost sm" onClick={() => { setOpen(false); openProfile(); }} data-testid="edit-profile">Avatar ve takımı değiştir</button>}
+          {profileError === 'setup' && <p className="err small">Avatar ve takım seçimi sunucuda henüz kurulmamış.</p>}
+          <button type="button" role="menuitem" className="btn ghost sm" onClick={() => { setOpen(false); openProfile(); }} data-testid="edit-profile">{profile?.onboarded ? 'Avatar ve takımı değiştir' : 'Avatar ve takım seç'}</button>
           <button type="button" role="menuitem" className="btn ghost sm" onClick={async () => { setOpen(false); await signOut(); }} data-testid="sign-out">Çıkış yap</button>
         </div>
       )}

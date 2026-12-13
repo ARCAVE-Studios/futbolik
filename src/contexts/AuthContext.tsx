@@ -20,6 +20,8 @@ export type AuthView = 'signin' | 'signup' | 'forgot' | 'recovery';
  * `onboarded` false ise kayıt sonrası karşılama penceresi açılır.
  */
 export interface ProfileChoices { avatar: string | null; team: string | null; onboarded: boolean }
+/** Profil yüklenemediyse nedeni: setup = sunucuda sütunlar yok, missing = profil satırı yok, network = ulaşılamadı */
+export type ProfileError = '' | 'setup' | 'missing' | 'network';
 
 /** E-posta işlemlerinin sonucu: hata metni ya da (başarıda) bilgi metni. */
 export interface AuthResult { ok: boolean; message: string }
@@ -51,6 +53,7 @@ export interface AuthValue {
   profile: ProfileChoices | null;
   /** Avatar / takım penceresi açık mı ('welcome' = kayıt sonrası ilk kez, 'edit' = menüden) */
   profileDialog: null | 'welcome' | 'edit';
+  profileError: ProfileError;
   openProfile(): void;
   closeProfile(): void;
   saveProfile(avatar: string | null, team: string | null): Promise<AuthResult>;
@@ -62,7 +65,7 @@ const OFF: AuthValue = {
   enabled: false, ready: true, user: null, error: '', signIn: noop, signOut: noop,
   dialog: null, openDialog: () => {}, closeDialog: () => {}, signInWithGoogle: noop,
   signInWithEmail: offResult, signUpWithEmail: offResult, sendPasswordReset: offResult, updatePassword: offResult,
-  profile: null, profileDialog: null, openProfile: () => {}, closeProfile: () => {}, saveProfile: offResult,
+  profile: null, profileDialog: null, profileError: '', openProfile: () => {}, closeProfile: () => {}, saveProfile: offResult,
 };
 
 /** Sunucudaki profil satırını doğrular (bilinmeyen avatar/takım kimlikleri yok sayılır). */
@@ -118,6 +121,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [dialog, setDialog] = useState<AuthView | null>(null);
   const [profile, setProfile] = useState<ProfileChoices | null>(null);
   const [profileDialog, setProfileDialog] = useState<null | 'welcome' | 'edit'>(null);
+  const [profileError, setProfileError] = useState<ProfileError>('');
   const uid = user?.id ?? null;
 
   // Giriş yapınca profil seçimlerini yükle; karşılama adımı tamamlanmadıysa pencereyi aç.
@@ -125,18 +129,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     setProfile(null);
     setProfileDialog(null);
+    setProfileError('');
     if (!uid) return;
     let alive = true;
     (async () => {
       const sb = await getSupabase();
       if (!sb || !alive) return;
       try {
-        const { data, error: e } = await sb.from('profiles').select('avatar_id, favorite_team, onboarded_at').eq('id', uid).maybeSingle();
-        if (!alive || e || !data) return;
-        const p = parseProfileChoices(data);
-        setProfile(p);
-        if (p && !p.onboarded) setProfileDialog('welcome');
-      } catch { /* yoksay: özellik kapalı kalır */ }
+        // Oturum yeni açıldıysa ilk istek token yenilenirken düşebilir: birkaç kez dene
+        for (let i = 0; i < 3 && alive; i++) {
+          if (i) await new Promise((r) => setTimeout(r, i * 1500));
+          const { data, error: e } = await sb.from('profiles').select('avatar_id, favorite_team, onboarded_at').eq('id', uid).maybeSingle();
+          if (!alive) return;
+          if (e) {
+            console.warn('[profil] yüklenemedi', e.code, e.message);
+            // Sütun yok (005 çalıştırılmamış ya da şema önbelleği eski): tekrar denemenin anlamı yok
+            if (/42703|PGRST204|PGRST200/.test(String(e.code))) { setProfileError('setup'); return; }
+            continue;
+          }
+          if (!data) { console.warn('[profil] profil satırı bulunamadı'); setProfileError('missing'); }
+          const p = parseProfileChoices(data) ?? { avatar: null, team: null, onboarded: false };
+          setProfile(p);
+          setProfileError('');
+          if (!p.onboarded) setProfileDialog('welcome');
+          return;
+        }
+        if (alive) setProfileError('network');
+      } catch (err) { console.warn('[profil] yüklenemedi', err); if (alive) setProfileError('network'); }
     })();
     return () => { alive = false; };
   }, [uid]);
@@ -259,7 +278,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!sb) return offResult();
     try {
       const { data, error: e } = await sb.rpc('set_profile_choices', { p_avatar: cleanAvatarId(avatar) ?? '', p_team: cleanTeamId(team) ?? '' });
-      if (e) return { ok: false, message: /PGRST202|Could not find the function|42883/.test(`${e.code} ${e.message}`) ? 'Profil seçimleri sunucuda henüz kurulmamış.' : 'Kaydedilemedi. Bağlantını kontrol edip tekrar dene.' };
+      if (e) {
+        console.warn('[profil] kaydedilemedi', e.code, e.message);
+        const m = `${e.code} ${e.message}`;
+        return { ok: false, message: /PGRST202|Could not find the function|42883|42703/.test(m) ? 'Profil seçimleri sunucuda henüz kurulmamış (005 SQL).'
+          : /profile_not_found|P0002/.test(m) ? 'Profilin sunucuda bulunamadı. Çıkış yapıp yeniden giriş yap.'
+          : `Kaydedilemedi (${e.code || 'hata'}). Bağlantını kontrol edip tekrar dene.` };
+      }
       setProfile(parseProfileChoices(data) ?? { avatar, team, onboarded: true });
       setProfileDialog(null);
       return { ok: true, message: '' };
@@ -275,8 +300,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AuthValue>(() => (supabaseEnabled
-    ? { enabled: true, ready, user, error, signIn, signOut, dialog, openDialog, closeDialog, signInWithGoogle, signInWithEmail, signUpWithEmail, sendPasswordReset, updatePassword, profile, profileDialog, openProfile, closeProfile, saveProfile }
-    : OFF), [ready, user, error, signIn, signOut, dialog, openDialog, closeDialog, signInWithGoogle, signInWithEmail, signUpWithEmail, sendPasswordReset, updatePassword, profile, profileDialog, openProfile, closeProfile, saveProfile]);
+    ? { enabled: true, ready, user, error, signIn, signOut, dialog, openDialog, closeDialog, signInWithGoogle, signInWithEmail, signUpWithEmail, sendPasswordReset, updatePassword, profile, profileDialog, profileError, openProfile, closeProfile, saveProfile }
+    : OFF), [ready, user, error, signIn, signOut, dialog, openDialog, closeDialog, signInWithGoogle, signInWithEmail, signUpWithEmail, sendPasswordReset, updatePassword, profile, profileDialog, profileError, openProfile, closeProfile, saveProfile]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
