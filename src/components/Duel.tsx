@@ -35,7 +35,7 @@ const seatCls = (s: Seat) => (s === 0 ? 'p1' : 'p2');
 
 /* ------------------------------ Kök ------------------------------ */
 
-export function Duel({ mode, roomMode, defaultNames, joinCode, startOnline, onActiveChange, onHome }: { mode: DuelMode; roomMode?: RoomMode; defaultNames: [string, string]; joinCode?: string | null; startOnline?: boolean; onActiveChange: (a: boolean) => void; onHome: () => void }) {
+export function Duel({ mode, roomMode, defaultNames, joinCode, startOnline, onActiveChange, onHome }: { mode: DuelMode; roomMode?: RoomMode; defaultNames: [string, string]; joinCode?: string | null; startOnline?: boolean; onActiveChange: (a: boolean, live?: boolean) => void; onHome: () => void }) {
   const [online, setOnline] = useState((!!joinCode || !!startOnline) && supabaseEnabled);
   // "Yakın Olan Kazanır"ın aynı cihazdaki oyunu ana ekrandadır
   if (online) return <OnlineDuel mode={roomMode || mode} joinCode={joinCode || null} onActiveChange={onActiveChange} onHome={onHome} onLocal={(m) => (m === 'yakin' ? onHome() : setOnline(false))} />;
@@ -453,6 +453,9 @@ function DuelOver({ s, net, me, onReplay, onHome }: { s: DuelState; net: NetStat
       <section className={`panel duel-win ${s.winner === null ? '' : seatCls(s.winner)}`}>
         <p className="kicker">{MODE_TITLE[s.mode]} · Maç sonu</p>
         <h1 data-testid="duel-winner">{s.winner === null ? 'Berabere' : me === s.winner ? 'Kazandın!' : `${s.names[s.winner]} kazandı!`}</h1>
+        {s.forfeit != null && me !== null && (
+          <p className="forfeit-note" data-testid="duel-forfeit">{s.forfeit === me ? 'Maçtan ayrıldığın için hükmen kaybettin.' : `${s.names[s.forfeit]} maçtan ayrıldığı için hükmen kazandın.`}</p>
+        )}
         <div className="duel-final"><span className="p1">{s.names[0]}</span><b>{s.scores[0]} - {s.scores[1]}</b><span className="p2">{s.names[1]}</span></div>
         <div className="row center wrap">
           <button className="btn primary big" onClick={onReplay} disabled={iAsked || (net !== null && oppGone)} data-testid="duel-replay">

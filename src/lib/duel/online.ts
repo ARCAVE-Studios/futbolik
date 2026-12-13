@@ -10,8 +10,9 @@
  *    (en kısa gidiş-dönüş örneği) ve ekrana verirken bitiş anlarını kendi saatine çevirir. Böylece iki ekrandaki sayaçlar
  *    aynı anda biter; cihaz saatleri farklı olsa bile.
  *  - Bağlantı kopması: rakip kanaldan düşünce (presence) oyun duraklar. Ev sahibi süreyi işletmez; rakip
- *    RECONNECT_MS içinde dönerse bitiş anı geçen süre kadar kaydırılır ve oyun kaldığı yerden sürer. Dönmezse maç
- *    "rakip ayrıldı" diye biter. Ev sahibi sayfayı yenilerse durum localStorage'dan (ya da konuğun elindeki son
+ *    RECONNECT_MS içinde dönerse bitiş anı geçen süre kadar kaydırılır ve oyun kaldığı yerden sürer. Dönmezse maçı
+ *    hükmen kaybeder (kalan oyuncu kazanır).
+ *  - Oyundan çıkmak (leave → 'bye'): süren maçta çıkan oyuncu maçı hükmen kaybeder, rakibi hemen kazanır. Ev sahibi sayfayı yenilerse durum localStorage'dan (ya da konuğun elindeki son
  *    durumdan, `offer`) geri yüklenir ve geçerli aşamanın süresi baştan başlar.
  *
  * Oturum oyundan bağımsızdır: kurallar `OnlineGame` bağdaştırıcısından gelir. Düello modları için `OnlineDuelSession`
@@ -35,7 +36,16 @@ export interface NetGameState {
   phase: string;
   /** Geçerli aşamanın bittiği an (ev sahibi saati) */
   deadline: number;
+  winner: Seat | null;
+  /** Maçı hükmen kaybeden koltuk (çıktı / bağlantısı dönmedi) */
+  forfeit?: Seat | null;
   rev: number;
+}
+
+/** Süren maçı `loser` aleyhine hükmen bitirir (iki oyun motoru için ortak) */
+export function forfeitState<S extends NetGameState>(s: S, loser: Seat, now: number): S {
+  if (s.phase === 'over') return s;
+  return { ...s, phase: 'over', winner: loser === 0 ? 1 : 0, forfeit: loser, deadline: now, rev: s.rev + 1 };
 }
 
 export type GameAction<I> = (I | { type: 'tick' } | { type: 'next' }) & { now: number };
@@ -120,12 +130,19 @@ export interface NetState {
   /** Oyun duraklatıldıysa başladığı an (bu cihazın saati); duraklama yoksa null */
   pausedSince: number | null;
   /** Maç bağlantı yüzünden bittiyse nedeni */
-  /** opponent-quit = rakip bilerek çıktı; opponent-left = RECONNECT_MS içinde dönmedi */
+  /**
+   * opponent-quit = rakip "Oyundan çık" dedi; opponent-left = rakip RECONNECT_MS içinde dönmedi (ikisinde de maç
+   * sürüyorduysa bu oyuncu hükmen kazanır); lost = kendi bağlantımız RECONNECT_MS içinde dönmedi (hükmen yenilgi).
+   */
   ended: null | 'opponent-quit' | 'opponent-left' | 'left' | 'lost' | 'version';
   ready: [boolean, boolean];
   rematch: [boolean, boolean];
   /** Kaçıncı maç (rövanşlarda artar) */
   game: number;
+  /** Maç başladı ve henüz bitmedi (bu sırada çıkmak hükmen yenilgidir) */
+  live: boolean;
+  /** `ended` maçı hükmen bitirdi (false: maç zaten bitmişken ayrılındı) */
+  byForfeit: boolean;
 }
 
 export interface OnlineSessionOptions {
@@ -258,6 +275,7 @@ export class OnlineSession<S extends NetGameState, I extends { type: string }> i
     this.emitNet();
   }
 
+  /** Bilerek çıkış: rakibe 'bye' gider; maç sürüyorsa rakip hükmen kazanır. */
   leave() {
     if (!this.disposed) this.t.send({ t: 'bye', from: this.t.selfId });
     this.clearSaved();
@@ -273,10 +291,10 @@ export class OnlineSession<S extends NetGameState, I extends { type: string }> i
     const now = this.clock();
     if (this.ended) return;
     // Kendi bağlantımız uzun süre gelmezse
-    if (this.link !== 'online' && this.linkLostAt !== null && now - this.linkLostAt > RECONNECT_MS) { this.ended = 'lost'; this.emitNet(); return; }
-    // Rakip uzun süre dönmezse
+    if (this.link !== 'online' && this.linkLostAt !== null && now - this.linkLostAt > RECONNECT_MS) { this.endByForfeit('lost', this.seat); return; }
+    // Rakip uzun süre dönmezse hükmen kazanırız
     if (this.oppId && !this.oppPresent && this.oppGoneAt !== null && now - this.oppGoneAt > RECONNECT_MS && this.state && this.state.phase !== 'over') {
-      this.ended = 'opponent-left'; this.clearSaved(); this.emitNet(); return;
+      this.endByForfeit('opponent-left', this.seat === 0 ? 1 : 0); return;
     }
     if (this.role === 'guest') {
       // Saat farkını ilk saniyelerde sık, sonra seyrek ölç
@@ -306,9 +324,10 @@ export class OnlineSession<S extends NetGameState, I extends { type: string }> i
       case 'hello': return this.onHello(m);
       case 'bye':
         if (m.from !== this.oppId) return;
+        if (this.ended) { this.oppPresent = false; return this.emitNet(); }
         this.oppPresent = false;
-        if (!this.ended) { this.ended = 'opponent-quit'; this.clearSaved(); }
-        return this.emitNet();
+        this.oppGoneAt = this.clock();
+        return this.endByForfeit('opponent-quit', this.seat === 0 ? 1 : 0);
       case 'ping':
         if (this.role === 'host') this.t.send({ t: 'pong', from: this.t.selfId, id: m.id, t0: m.t0, hostNow: this.clock() });
         return;
@@ -327,7 +346,7 @@ export class OnlineSession<S extends NetGameState, I extends { type: string }> i
         else this.markRematch(1);
         return;
       case 'offer':
-        if (this.role !== 'host' || !this.g.validate(m.state)) return;
+        if (this.role !== 'host' || this.ended || !this.g.validate(m.state)) return;
         if (!this.state || m.game > this.game || (m.game === this.game && m.state.rev > this.state.rev)) {
           this.game = m.game;
           this.state = this.g.restartTimer(m.state, this.clock());
@@ -385,6 +404,8 @@ export class OnlineSession<S extends NetGameState, I extends { type: string }> i
 
   private onState(m: Extract<NetMsg<S, I>, { t: 'state' }>) {
     if (this.role !== 'guest' || !this.g.validate(m.state)) return;
+    // Maç bizde hükmen bittiyse (rakip çıktı / dönmedi) aynı maçın süren hâli geri getirilmez
+    if (this.ended && this.state?.phase === 'over' && m.game === this.game && m.state.phase !== 'over') return;
     this.oppId = m.from;
     if (!this.oppPresent) this.setOppPresent(true);
     const newer = !this.state || m.game > this.game || (m.game === this.game && m.state.rev >= this.state.rev);
@@ -461,6 +482,23 @@ export class OnlineSession<S extends NetGameState, I extends { type: string }> i
       this.state = this.g.shiftDeadline(this.state, away);
       this.afterChange(true);
     }
+  }
+
+  /**
+   * Maçı bağlantı/çıkış yüzünden bitirir. Maç sürüyorsa `loser` hükmen kaybeder: durum 'over' olur, kazanan yazılır.
+   * Ev sahibi bu son durumu kaydetmez (geri yüklenmesin) ama yayınlar: rakip geri gelirse sonucu görür.
+   */
+  private endByForfeit(why: 'opponent-quit' | 'opponent-left' | 'lost', loser: Seat) {
+    this.ended = why;
+    this.pauseStart = null;
+    if (this.state && this.state.phase !== 'over') {
+      this.state = forfeitState(this.state, loser, this.clock());
+      this.ready = [false, false];
+      this.broadcast();
+      this.emitState();
+    }
+    this.clearSaved();
+    this.emitNet();
   }
 
   private markReady(seat: Seat) {
@@ -551,6 +589,8 @@ export class OnlineSession<S extends NetGameState, I extends { type: string }> i
       opponent: this.oppName === null ? null : { name: this.oppName, present: this.oppPresent },
       pausedSince: this.role === 'host' ? this.pauseStart : this.guestPauseSince(),
       ended: this.ended, ready: this.ready, rematch: this.rematchReq, game: this.game,
+      live: !!this.state && this.state.phase !== 'over' && !this.ended,
+      byForfeit: !!this.ended && this.state?.forfeit != null,
     };
   }
 

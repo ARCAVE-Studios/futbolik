@@ -74,6 +74,8 @@ export interface DuelState {
   history: RoundResult[];
   /** Kazanan; berabere bittiyse null */
   winner: Seat | null;
+  /** Çevrimiçi maçta hükmen biten maçı kaybeden (oyundan çıktı ya da bağlantısı dönmedi) */
+  forfeit?: Seat | null;
   /** Otomatik seçim için tekrarlanabilir rastgelelik */
   seed: number;
   /** Her durum değişikliğinde artar; çevrimiçi yayında eski durumları elemek için */

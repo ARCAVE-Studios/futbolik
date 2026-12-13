@@ -3,7 +3,7 @@
  *
  * Lobi ve bekleme odası düellolarla ortaktır (src/components/OnlineDuel.tsx); bu bileşen yalnızca maçın kendisini gösterir.
  * Soru kartı, tahmin kutusu ve cevap ekranı yerel oyunla aynı bileşenlerdir (PlayScreen.tsx). Fark: iki oyuncu aynı anda
- * tahmin eder, rakibin tahmini cevap açıklanana dek görünmez; sonraki soruya ikisi de hazır olunca (ya da süre dolunca) geçilir.
+ * tahmin eder, rakibin tahmini cevap açıklanana dek görünmez; cevap birkaç saniye gösterilip kendiliğinden sonraki soruya geçilir.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { confettiParty, sfx } from '../lib/fx';
@@ -55,7 +55,7 @@ export function QuizPlay({ session, onReplay, onHome, banner }: { session: Onlin
       <QuizBoard s={s} me={me} />
       {!q ? <p className="err panel">Bu soru cihazında bulunamadı. Sayfayı yenileyin.</p>
         : s.phase === 'guess' ? <GuessStage key={s.round} s={s} q={q} me={me} now={now} session={session} />
-        : s.last && <ResultStage key={`r${s.round}`} s={s} q={q} me={me} now={now} net={net} session={session} />}
+        : s.last && <ResultStage key={`r${s.round}`} s={s} q={q} now={now} />}
     </div>
   );
 }
@@ -108,23 +108,19 @@ function GuessStage({ s, q, me, now, session }: { s: QuizState; q: Question; me:
   );
 }
 
-function ResultStage({ s, q, me, now, net, session }: { s: QuizState; q: Question; me: Seat; now: number; net: NetState; session: OnlineQuizSession }) {
+function ResultStage({ s, q, now }: { s: QuizState; q: Question; now: number }) {
   const { res, missed } = useMemo(() => toRoundResult(s.last!, q), [s.last, q]);
   const isLast = s.round >= s.qids.length;
-  const sec = Math.max(0, Math.min(Math.round(QUIZ_RESULT_MS / 1000), Math.ceil((s.deadline - now) / 1000)));
-  const opp = other(me);
-  const waiting = net.ready[me] && !net.ready[opp];
-  const oppReady = !net.ready[me] && net.ready[opp];
+  // Buton yok: cevap QUIZ_RESULT_MS boyunca gösterilir, sonra ev sahibi kendiliğinden sonraki soruya geçer.
+  const left = Math.max(0, Math.min(QUIZ_RESULT_MS, s.deadline - now));
+  const sec = Math.ceil(left / 1000);
   const footer = (
-    <div className="quiz-next">
-      <button className="btn primary big" disabled={waiting} onClick={() => session.send({ type: 'next' })} data-testid="quiz-next" autoFocus>
-        {waiting ? 'Rakip bekleniyor…' : isLast ? 'Maç sonucunu gör' : 'Sonraki soru'} <span className="duel-auto">({sec} sn)</span>
-      </button>
-      {oppReady && <p className="hint duel-opp-ready">Rakibin hazır.</p>}
-      <p className="hint">İkiniz de hazır olunca ya da süre dolunca devam edilir.</p>
+    <div className="quiz-next quiz-auto" data-testid="quiz-auto-next" aria-live="polite">
+      <div className="quiz-auto-bar" aria-hidden="true"><i style={{ width: `${(left / QUIZ_RESULT_MS) * 100}%` }} /></div>
+      <p className="hint">{isLast ? 'Maç sonucu' : 'Sonraki soru'} {sec > 0 ? `${sec} sn içinde…` : 'geliyor…'}</p>
     </div>
   );
-  return <Reveal r={res} names={s.names} isLast={isLast} onNext={() => session.send({ type: 'next' })} missed={missed} footer={footer} />;
+  return <Reveal r={res} names={s.names} isLast={isLast} onNext={() => {}} missed={missed} footer={footer} />;
 }
 
 function QuizOver({ s, net, session, onReplay, onHome }: { s: QuizState; net: NetState; session: OnlineQuizSession; onReplay: () => void; onHome: () => void }) {
@@ -150,6 +146,9 @@ function QuizOver({ s, net, session, onReplay, onHome }: { s: QuizState; net: Ne
           <b className="fs-num">{s.scores[0]}</b><span className="fs-sep">-</span><b className="fs-num">{s.scores[1]}</b>
           <span className={`fs-name p2${s.winner === 1 ? ' w' : ''}`}>{s.names[1]}</span>
         </div>
+        {s.forfeit != null && (
+          <p className="forfeit-note" data-testid="quiz-forfeit">{s.forfeit === me ? 'Maçtan ayrıldığın için hükmen kaybettin.' : `${s.names[s.forfeit]} maçtan ayrıldığı için hükmen kazandın.`}</p>
+        )}
         <p className="muted">{s.history.length} soru · tam isabet {exact(0)} - {exact(1)} · tam isabet 2, en yakın tahmin 1 puan</p>
         <div className="row center wrap">
           <button className="btn primary big" onClick={onReplay} disabled={iAsked || oppGone} data-testid="quiz-replay">

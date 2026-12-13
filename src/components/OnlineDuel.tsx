@@ -80,7 +80,7 @@ function loadRounds(): number {
 }
 
 export function OnlineDuel({ mode, joinCode, onActiveChange, onHome, onLocal }: {
-  mode: RoomMode; joinCode: string | null; onActiveChange: (a: boolean) => void; onHome: () => void; onLocal: (m: RoomMode) => void;
+  mode: RoomMode; joinCode: string | null; onActiveChange: (a: boolean, live?: boolean) => void; onHome: () => void; onLocal: (m: RoomMode) => void;
 }) {
   const auth = useAuth();
   const [phase, setPhase] = useState<Phase>({ k: 'menu' });
@@ -95,8 +95,9 @@ export function OnlineDuel({ mode, joinCode, onActiveChange, onHome, onLocal }: 
   const started = useHasState(session);
 
   // Oyun sürerken üst menüdeki "Oyundan çık" onayı devreye girsin
-  useEffect(() => { onActiveChange(!!session && !net?.ended); }, [session, net?.ended, onActiveChange]);
-  useEffect(() => () => { onActiveChange(false); }, [onActiveChange]);
+  // `live`: maç sürüyor; bu sırada çıkmak hükmen yenilgi olduğu için onay metni ona göre değişir
+  useEffect(() => { onActiveChange(!!session && !net?.ended, !!net?.live); }, [session, net?.ended, net?.live, onActiveChange]);
+  useEffect(() => () => { onActiveChange(false, false); }, [onActiveChange]);
 
   // Bileşenden çıkılırsa (ana ekrana dönüş, "Oyundan çık") odadan da çıkılır
   useEffect(() => {
@@ -377,9 +378,11 @@ function NetBanner({ net, onReconnect, onLeave }: { net: NetState; onReconnect: 
   const oppName = net.opponent?.name || 'Rakibin';
   if (net.ended === 'left') return null;
   if (net.ended) {
-    const msg = net.ended === 'opponent-quit' ? `${oppName} odadan çıktı. Maç sonuçlanmadı.`
-      : net.ended === 'opponent-left' ? `${oppName} ${RECONNECT_MS / 1000} saniye içinde geri dönmedi. Maç sonuçlanmadı.`
-      : net.ended === 'lost' ? 'Bağlantın uzun süre kurulamadı. Maç sonuçlanmadı.'
+    // Maç sürerken biten durumlarda sonuç hükmendir (kazanan/kaybeden maç sonu ekranında da yazar)
+    const f = net.byForfeit;
+    const msg = net.ended === 'opponent-quit' ? (f ? `${oppName} oyundan çıktı. Maçı hükmen sen kazandın.` : `${oppName} odadan çıktı.`)
+      : net.ended === 'opponent-left' ? `${oppName} ${RECONNECT_MS / 1000} saniye içinde geri dönmedi.${f ? ' Maçı hükmen sen kazandın.' : ''}`
+      : net.ended === 'lost' ? `Bağlantın ${RECONNECT_MS / 1000} saniye içinde geri gelmedi.${f ? ' Maçı hükmen kaybettin.' : ''}`
       : 'Rakibinle farklı uygulama sürümlerini kullanıyorsunuz. İkiniz de sayfayı yenileyin.';
     return (
       <div className="net-banner ended" role="alert" data-testid="net-ended">
@@ -391,7 +394,7 @@ function NetBanner({ net, onReconnect, onLeave }: { net: NetState; onReconnect: 
   if (net.link !== 'online') {
     return (
       <div className="net-banner" role="alert" data-testid="net-offline">
-        <p><span className="fx-loading">Bağlantın koptu, yeniden bağlanılıyor…</span> Oyun duraklatıldı.</p>
+        <p><span className="fx-loading">Bağlantın koptu, yeniden bağlanılıyor…</span> Oyun duraklatıldı; {RECONNECT_MS / 1000} saniye içinde dönmezsen maçı kaybedersin.</p>
         <button className="btn ghost sm" onClick={onReconnect}>Yeniden bağlan</button>
       </div>
     );
@@ -400,7 +403,7 @@ function NetBanner({ net, onReconnect, onLeave }: { net: NetState; onReconnect: 
     const left = Math.max(0, Math.ceil((RECONNECT_MS - (now - net.pausedSince)) / 1000));
     return (
       <div className="net-banner" role="alert" data-testid="net-paused">
-        <p><b>{oppName}</b> bağlantısı koptu. Oyun duraklatıldı; geri dönmesi bekleniyor ({left} sn).</p>
+        <p><b>{oppName}</b> bağlantısı koptu. Oyun duraklatıldı; geri dönmesi bekleniyor ({left} sn). Dönmezse maçı sen kazanırsın.</p>
       </div>
     );
   }

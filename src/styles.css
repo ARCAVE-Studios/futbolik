@@ -928,6 +928,11 @@ table.sk-lb{width:100%;border-collapse:separate;border-spacing:0 6px;font-varian
 .quiz-mine b{font-family:"Barlow Condensed",sans-serif;font-size:36px;color:var(--ink)}
 .gval.missed{color:var(--muted);font-size:clamp(24px,4.5vw,30px)}
 .quiz-next{display:grid;gap:6px;justify-items:center;margin-top:8px}
+.quiz-auto{width:100%;max-width:360px;margin-inline:auto}
+.quiz-auto .hint{margin:0;font-weight:600;color:var(--green-ink)}
+.quiz-auto-bar{width:100%;height:6px;border-radius:99px;background:#dfe8f2;overflow:hidden}
+.quiz-auto-bar i{display:block;height:100%;background:var(--green);border-radius:inherit;transition:width .25s linear}
+.forfeit-note{margin:4px 0 0;font-weight:600;color:var(--gold-ink)}
 .quiz-rounds{list-style:none;padding:0;margin:0;display:grid;gap:12px}
 .quiz-rounds li{background:#eff4fb;border:1px solid var(--line);border-radius:14px;padding:12px 14px;display:grid;gap:6px}
 .quiz-r-q{margin:0;font-weight:600}.quiz-r-q .duel-r-n{margin-right:6px}

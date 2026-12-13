@@ -172,6 +172,55 @@ describe('çevrimiçi düello oturumu', () => {
     expect(b.host.getNet().ended).toBe('left');
   });
 
+  it('maç sürerken "Oyundan çık" diyen hükmen kaybeder, rakibi kazanır', () => {
+    const a = setup();
+    a.ht.connect(); a.gt.connect();
+    expect(a.guest.getNet().live).toBe(true);
+    a.guest.leave(); a.bus.flush();
+    expect(a.host.getNet().ended).toBe('opponent-quit');
+    expect(a.host.getNet().live).toBe(false);
+    expect(a.host.getNet().byForfeit).toBe(true);
+    expect(a.host.getState()).toMatchObject({ phase: 'over', winner: 0, forfeit: 1 });
+
+    const b = setup();
+    b.ht.connect(); b.gt.connect();
+    b.host.leave(); b.bus.flush();
+    expect(b.guest.getState()).toMatchObject({ phase: 'over', winner: 1, forfeit: 0 });
+  });
+
+  it(`bağlantısı kopan ${RECONNECT_MS / 1000} sn içinde dönerse maç sürer, dönmezse hükmen kaybeder`, () => {
+    const a = setup();
+    a.ht.connect(); a.gt.connect();
+    a.gt.drop();
+    a.tick(RECONNECT_MS - 5000);
+    expect(a.host.getNet().ended).toBeNull();
+    a.gt.connect(); a.tick(400);
+    expect(a.host.getState().phase).not.toBe('over');
+    expect(a.guest.getNet().live).toBe(true);
+
+    a.gt.drop();
+    a.tick(RECONNECT_MS + 1000);
+    expect(a.host.getNet().ended).toBe('opponent-left');
+    expect(a.host.getState()).toMatchObject({ phase: 'over', winner: 0, forfeit: 1 });
+    expect(a.guest.getNet().ended).toBe('lost');
+    expect(a.guest.getState()).toMatchObject({ phase: 'over', winner: 0, forfeit: 1 });
+    // Geç dönen konuk maçı yeniden başlatamaz
+    a.gt.connect(); a.tick(400);
+    expect(a.host.getState()).toMatchObject({ phase: 'over', forfeit: 1 });
+    expect(a.guest.getState()).toMatchObject({ phase: 'over', forfeit: 1 });
+  });
+
+  it('maç bittikten sonra çıkmak sonucu değiştirmez', () => {
+    const a = setup();
+    a.ht.connect(); a.gt.connect();
+    const s = a.host.getState();
+    // Maçı ev sahibi lehine bitmiş say
+    (a.host as unknown as { state: unknown }).state = { ...s, phase: 'over', winner: 0, rev: s.rev + 1 };
+    a.guest.leave(); a.bus.flush();
+    expect(a.host.getState()).toMatchObject({ phase: 'over', winner: 0 });
+    expect(a.host.getState().forfeit).toBeUndefined();
+  });
+
   it('ev sahibi sayfayı yenilerse oyun kayıttan sürer (süre baştan başlar)', () => {
     const s = setup();
     s.ht.connect(); s.gt.connect();

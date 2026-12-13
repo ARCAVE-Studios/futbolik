@@ -18,7 +18,8 @@ import { roundPoints } from '../game';
 export type Seat = 0 | 1;
 
 export const QUIZ_GUESS_MS = 45_000;
-export const QUIZ_RESULT_MS = 30_000;
+/** Cevap ekranı bu kadar gösterilir, sonra kendiliğinden sonraki soruya geçilir (buton yok) */
+export const QUIZ_RESULT_MS = 5_000;
 export const QUIZ_ROUND_OPTIONS = [5, 10, 15] as const;
 export const QUIZ_DEFAULT_ROUNDS = 10;
 
@@ -48,6 +49,8 @@ export interface QuizState {
   last: QuizRound | null;
   history: QuizRound[];
   winner: Seat | null;
+  /** Maçı hükmen kaybeden (oyundan çıktı ya da bağlantısı süresinde dönmedi) */
+  forfeit?: Seat | null;
   rev: number;
 }
 
