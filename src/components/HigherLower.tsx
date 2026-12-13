@@ -4,6 +4,7 @@ import { DIFFICULTY_LABEL } from '../types';
 import { GROUP_LABEL, PENDING_CATEGORIES, STAT_SETS, STAT_SET, type CmpGroup, type Entity, type StatSource } from '../data/compare';
 import { confettiBurst, confettiParty, sfx } from '../lib/fx';
 import { Counter } from './common';
+import { PlayerCell } from './Avatar';
 import { allPairs, correctSide, type HLAnswer, type HLQuestion } from '../lib/higherLower';
 import { loadHL, savePrefs } from '../data/hlStore';
 import { StreakDeck } from '../lib/streakDeck';
@@ -728,7 +729,7 @@ function Leaderboard({ players, online, currentKey, today }: { players: PlayerPr
               {rows.map((r) => (
                 <tr key={r.key} className={`${r.rank <= 3 ? `top top${r.rank}` : ''}${r.key === meKey ? ' me' : ''}`} data-testid="lb-row">
                   <td className="num"><span className="sk-rank">{r.rank}</span></td>
-                  <td className="sk-pname">{r.name}{r.key === meKey && <small className="sk-you">SEN</small>}</td>
+                  <td className="sk-pname"><PlayerCell name={r.name} avatar={r.avatar} team={r.team} online={isOnline} me={r.key === meKey} /></td>
                   <td className="num"><b className="sk-lbstreak">{r.streak}</b></td>
                   <td className="num">{r.games}</td>
                   <td className="nowrap">{fmtDate(r.at)}</td>

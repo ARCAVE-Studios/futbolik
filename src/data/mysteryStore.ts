@@ -70,6 +70,9 @@ export interface MysteryProfile {
   key: string; name: string; best: number; bestAt: string; games: number; days: Record<string, DayBest>;
   /** Sunucunun hesapladığı sıralar (Supabase). */
   ranks?: Partial<Record<BoardFilter, number>>;
+  /** Çevrimiçi tablo: profildeki hazır avatar ve tutulan takım. */
+  avatar?: string | null;
+  team?: string | null;
 }
 
 export function applyScore(p: MysteryProfile, score: number, at: string, day: string, keepDays = 60): MysteryProfile {
@@ -91,19 +94,19 @@ export function localProfiles(games: MysteryGameRec[]): MysteryProfile[] {
   return [...map.values()];
 }
 
-export interface MBoardRow { key: string; name: string; score: number; games: number; at: string; rank: number }
+export interface MBoardRow { key: string; name: string; score: number; games: number; at: string; rank: number; avatar?: string | null; team?: string | null }
 
 /** En yüksek toplam puana göre sıralama; eşit puanlar aynı sırayı alır, gösterimde önce yapan üstte. */
 export function buildMysteryBoard(players: MysteryProfile[], filter: BoardFilter, today: string = istanbulDateKey()): MBoardRow[] {
   const rows: (Omit<MBoardRow, 'rank'> & { srv?: number })[] = [];
   for (const p of players) {
     const srv = p.ranks?.[filter];
-    if (filter === 'all') { if (p.games > 0) rows.push({ key: p.key, name: p.name, score: p.best, games: p.games, at: p.bestAt, srv }); continue; }
+    if (filter === 'all') { if (p.games > 0) rows.push({ key: p.key, name: p.name, score: p.best, games: p.games, at: p.bestAt, srv, avatar: p.avatar, team: p.team }); continue; }
     const from = filter === 'day' ? today : weekStart(today);
     let best: (Omit<MBoardRow, 'rank'> & { srv?: number }) | null = null;
     for (const [k, d] of Object.entries(p.days || {})) {
       if (k < from || k > today) continue;
-      if (!best) best = { key: p.key, name: p.name, score: d.best, games: d.games, at: d.at, srv };
+      if (!best) best = { key: p.key, name: p.name, score: d.best, games: d.games, at: d.at, srv, avatar: p.avatar, team: p.team };
       else { if (d.best > best.score || (d.best === best.score && d.at < best.at)) { best.score = d.best; best.at = d.at; } best.games += d.games; }
     }
     if (best) rows.push(best);

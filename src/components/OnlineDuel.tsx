@@ -116,7 +116,7 @@ export function OnlineDuel({ mode, joinCode, onActiveChange, onHome, onLocal }: 
       await new Promise((r) => setTimeout(r, 30));
       const info = 'create' in how ? await createRoom(how.create) : 'matched' in how ? how.matched : await joinRoom(how.join);
       const transport = await openTransport(info.code, auth.user.id);
-      const base = { role: info.role, code: info.code, selfName: auth.user.name, transport };
+      const base = { role: info.role, code: info.code, selfName: auth.user.name, selfAvatar: auth.profile?.avatar ?? null, selfTeam: auth.profile?.team ?? null, transport };
       // Rastgele eşleşmede soru sayısını kimse seçmez: varsayılan kullanılır
       const session: RoomSession = info.mode === 'yakin'
         ? new OnlineQuizSession({ ...base, questions: DEFAULT_QUESTIONS, rounds: info.matched ? QUIZ_DEFAULT_ROUNDS : rounds, version: QUIZ_VERSION })
@@ -129,7 +129,7 @@ export function OnlineDuel({ mode, joinCode, onActiveChange, onHome, onLocal }: 
       setPhase({ k: 'menu' });
       if ('join' in how) setRoomInUrl(null);
     }
-  }, [auth.user, rounds]);
+  }, [auth.user, auth.profile, rounds]);
 
   // E-posta ile giriş sayfadan ayrılmadan biter: Google dönüşü için bekletilen isteği temizle
   useEffect(() => { if (auth.user) { try { sessionStorage.removeItem(PENDING_KEY); } catch { /* yoksay */ } } }, [auth.user]);

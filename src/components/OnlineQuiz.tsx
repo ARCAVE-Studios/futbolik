@@ -15,6 +15,7 @@ import type { Question, RoundResult } from '../types';
 import { Digit } from './common';
 import { Countdown, useNow } from './Duel';
 import { GuessInput } from './GuessInput';
+import { SeatName, useSeatProfiles } from './Avatar';
 import { QuestionCard, Reveal } from './PlayScreen';
 
 const seatCls = (s: Seat) => (s === 0 ? 'p1' : 'p2');
@@ -52,7 +53,7 @@ export function QuizPlay({ session, onReplay, onHome, banner }: { session: Onlin
   return (
     <div className={`play quiz-online phase-${s.phase}`} data-testid="quiz-play" data-phase={s.phase}>
       {banner}
-      <QuizBoard s={s} me={me} />
+      <QuizBoard s={s} me={me} net={net} />
       {!q ? <p className="err panel">Bu soru cihazında bulunamadı. Sayfayı yenileyin.</p>
         : s.phase === 'guess' ? <GuessStage key={s.round} s={s} q={q} me={me} now={now} session={session} />
         : s.last && <ResultStage key={`r${s.round}`} s={s} q={q} now={now} />}
@@ -60,16 +61,17 @@ export function QuizPlay({ session, onReplay, onHome, banner }: { session: Onlin
   );
 }
 
-function QuizBoard({ s, me }: { s: QuizState; me: Seat }) {
+function QuizBoard({ s, me, net }: { s: QuizState; me: Seat; net: NetState }) {
   const you = (seat: Seat) => (me === seat ? <span className="duel-you">sen</span> : null);
+  const sp = useSeatProfiles(net);
   return (
     <div className="scoreboard duel-board" aria-label="Skor tabelası">
-      <div className="sb-team sb-left"><span className="sb-name">{s.names[0]}</span>{you(0)}</div>
+      <div className="sb-team sb-left"><SeatName name={s.names[0]} p={sp?.[0]} side="left" />{you(0)}</div>
       <div className="sb-center">
         <div className="sb-digits" data-testid="quiz-score"><Digit v={s.scores[0]} /><span className="sb-sep">-</span><Digit v={s.scores[1]} /></div>
         <div className="sb-round">Soru {Math.min(s.round, s.qids.length)} / {s.qids.length}</div>
       </div>
-      <div className="sb-team sb-right">{you(1)}<span className="sb-name">{s.names[1]}</span></div>
+      <div className="sb-team sb-right">{you(1)}<SeatName name={s.names[1]} p={sp?.[1]} side="right" /></div>
     </div>
   );
 }

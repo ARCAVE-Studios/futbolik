@@ -10,6 +10,7 @@
 import type { PlayerProfile } from '../data/streakStore';
 import type { MysteryProfile } from '../data/mysteryStore';
 import { MAX_SCORE } from './mystery';
+import { cleanAvatarId, cleanTeamId } from '../data/profileOptions';
 import { getSupabase } from './supabase';
 import { BOARD_LIMIT, type OnlineConn, type SubmitResult } from './onlineBoard';
 
@@ -46,7 +47,7 @@ function parseCommon(r: Row, max: number) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !v || typeof v !== 'object') continue;
     days[k] = { best: int(v.best, max), at: iso(v.at), games: int(v.games), correct: int(v.correct) };
   }
-  return { key, name, best: int(r.best, max), bestAt: iso(r.best_at), games: int(r.games), total: int(r.total), last: int(r.last_score, max), days, ranks };
+  return { key, name, avatar: cleanAvatarId(r.avatar_id), team: cleanTeamId(r.favorite_team), best: int(r.best, max), bestAt: iso(r.best_at), games: int(r.games), total: int(r.total), last: int(r.last_score, max), days, ranks };
 }
 
 /** Sunucu yanıtı da güvenilmez kabul edilir: her alan doğrulanır. */
@@ -55,7 +56,7 @@ export function parseHLRows(data: unknown): PlayerProfile[] {
   const out: PlayerProfile[] = [];
   for (const r of data) {
     const c = r && typeof r === 'object' ? parseCommon(r as Row, 10000) : null;
-    if (c) out.push({ key: c.key, name: c.name, best: c.best, bestAt: c.bestAt, last: c.last, games: c.games, totalCorrect: c.total, days: c.days, badges: {}, ranks: c.ranks });
+    if (c) out.push({ key: c.key, name: c.name, best: c.best, bestAt: c.bestAt, last: c.last, games: c.games, totalCorrect: c.total, days: c.days, badges: {}, ranks: c.ranks, avatar: c.avatar, team: c.team });
   }
   return out;
 }
@@ -68,7 +69,7 @@ export function parseMysteryRows(data: unknown): MysteryProfile[] {
     if (!c) continue;
     const days: MysteryProfile['days'] = {};
     for (const [k, d] of Object.entries(c.days)) days[k] = { best: d.best, at: d.at, games: d.games };
-    out.push({ key: c.key, name: c.name, best: c.best, bestAt: c.bestAt, games: c.games, days, ranks: c.ranks });
+    out.push({ key: c.key, name: c.name, best: c.best, bestAt: c.bestAt, games: c.games, days, ranks: c.ranks, avatar: c.avatar, team: c.team });
   }
   return out;
 }
