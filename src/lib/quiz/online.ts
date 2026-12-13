@@ -31,7 +31,7 @@ export function quizGame(questions: Question[], rounds: number, rnd?: () => numb
   return {
     mode: 'yakin',
     saveKey: SAVE_KEY,
-    intentTypes: ['guess'],
+    intentTypes: ['guess', 'freeze'],
     start: (names, now) => newQuiz(names, pickQuizIds(questions, n, rnd), now),
     reduce: (s, a) => reduceQuiz(s, a, bank),
     restartTimer: restartQuizTimer,

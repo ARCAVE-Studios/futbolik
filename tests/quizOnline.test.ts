@@ -131,6 +131,21 @@ describe('Yakın Olan Kazanır online oturumu', () => {
     expect(guest.getState().scores).toEqual(host.getState().scores);
   });
 
+  it('Süre Dondur: konuğun isteği ev sahibinde uygulanır, donma anı konuğun saatine çevrilir', () => {
+    const { host, guest, ht, gt, bus, tick, SKEW } = setup();
+    ht.connect(); gt.connect();
+    tick(1000);
+    const d0 = host.getState().deadline;
+    guest.send({ type: 'freeze', seat: 0 }); bus.flush();
+    expect(host.getState().freezes).toEqual([0, 1]);
+    expect(host.getState().deadline).toBe(d0 + 15_000);
+    expect(guest.getState().frozenUntil).toBe(host.getState().frozenUntil! - SKEW);
+    expect(guest.getState().frozenBy).toBe(1);
+    // İkinci kez olmaz
+    guest.send({ type: 'freeze', seat: 1 }); bus.flush();
+    expect(host.getState().deadline).toBe(d0 + 15_000);
+  });
+
   it('sonraki soruya ikisi de hazır olunca geçilir; maç sonunda rövanş yeni sorularla başlar', () => {
     const { host, guest, ht, gt, bus, tick } = setup({ rounds: 1 });
     ht.connect(); gt.connect();

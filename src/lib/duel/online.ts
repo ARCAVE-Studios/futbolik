@@ -24,6 +24,7 @@
 import { newDuel, reduce, restartTimer, shiftDeadline, type DuelAction, type DuelIntent, type DuelMode, type DuelState, type DuelWorld, type Seat } from './engine';
 import type { DuelSession, OnlineControls } from './local';
 import { cleanAvatarId, cleanTeamId } from '../../data/profileOptions';
+import { validFreezeFields } from '../jokers';
 
 /** Oda modları: iki düello modu + "Yakın Olan Kazanır" (sayı tahmini). Veri tabanındaki duel_rooms.mode ile aynı. */
 export type RoomMode = DuelMode | 'yakin';
@@ -239,7 +240,9 @@ export class OnlineSession<S extends NetGameState, I extends { type: string }> i
     if (!s) throw new Error('Maç henüz başlamadı');
     if (this.role === 'host' || !this.offset) return s;
     if (this.view && this.view.src === s && this.view.offset === this.offset) return this.view.out;
-    const out = { ...s, deadline: s.deadline - this.offset };
+    // Donma bitişi de ev sahibi saatiyle gelir (Süre Dondur jokeri)
+    const fz = (s as { frozenUntil?: number }).frozenUntil;
+    const out = { ...s, deadline: s.deadline - this.offset, ...(typeof fz === 'number' ? { frozenUntil: fz - this.offset } : {}) };
     this.view = { src: s, offset: this.offset, out };
     return out;
   }
@@ -633,7 +636,7 @@ export function duelGame(mode: DuelMode, world: DuelWorld): OnlineGame<DuelState
   return {
     mode,
     saveKey: SAVE_KEY,
-    intentTypes: ['pick', 'guess'],
+    intentTypes: ['pick', 'guess', 'freeze'],
     start: (names, now) => newDuel(mode, names, now),
     reduce: (s, a) => reduce(s, a as DuelAction, world),
     restartTimer,
@@ -652,5 +655,5 @@ function validState(s: unknown): s is DuelState {
   const x = s as DuelState;
   return !!x && typeof x === 'object' && (x.mode === 'teams' || x.mode === 'teamNat') && Array.isArray(x.names) && Array.isArray(x.scores)
     && typeof x.rev === 'number' && typeof x.deadline === 'number' && typeof x.round === 'number' && Array.isArray(x.picks) && Array.isArray(x.queue)
-    && ['pick', 'guess', 'result', 'over'].includes(x.phase);
+    && ['pick', 'guess', 'result', 'over'].includes(x.phase) && validFreezeFields(x);
 }

@@ -1083,3 +1083,48 @@ svg.acct-av{background:none}
 .cw-clue-slot.a-right{padding-right:calc(var(--cell) * .16)}
 .cw-clue-slot.a-down{padding-bottom:calc(var(--cell) * .14)}
 .cw-clue-slot.a-rightDown,.cw-clue-slot.a-downRight{padding-bottom:calc(var(--cell) * .12)}
+
+/* ——— Jokerler (Süre Dondur, Harf Aç) ——— */
+.jk-icon{flex:none;display:block}
+.jk-chip{position:relative;display:inline-flex;align-items:center;gap:8px;padding:5px 10px;border-radius:999px;border:1px solid var(--line);background:var(--panel);cursor:pointer;flex:0 0 auto;box-shadow:0 1px 2px #1e3a5f10}
+.jk-chip:hover{border-color:#a9cbe6}
+.jk-chip span{display:inline-flex;align-items:center;gap:4px}
+.jk-chip b{font:800 15px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums}
+.jk-chip.due{border-color:var(--gold);background:#fff8e8}
+.jk-dot{position:absolute;top:-3px;right:-3px;width:11px;height:11px;border-radius:50%;background:var(--danger);border:2px solid #fff;animation:jkPulse 1.6s ease-in-out infinite}
+@keyframes jkPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.25)}}
+.jk-modal{display:grid;gap:12px;padding:20px 22px 18px}
+.jk-modal h3{margin:0}.jk-modal p{margin:0}
+.jk-welcome{display:grid;gap:2px;padding:10px 12px;border-radius:12px;background:linear-gradient(135deg,#e6fbf3,#e8f2ff);border:1px solid #bfe9d8}
+.jk-welcome b{color:var(--green-ink)}.jk-welcome span{font-size:14px}
+.jk-got{padding:10px 12px;border-radius:12px;background:#eafaf3;border:1px solid #bfe9d8}
+.jk-got b{color:var(--green-ink)}
+.jk-cards{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.jk-card{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:16px 10px 12px;border-radius:16px;border:2px solid var(--line);background:var(--panel);cursor:pointer;transition:transform .15s ease,border-color .15s ease,box-shadow .15s ease}
+.jk-card:not(:disabled):hover{transform:translateY(-2px);box-shadow:var(--shadow)}
+.jk-card.freeze:not(:disabled):hover,.jk-card.freeze.on{border-color:#7cc4f2;background:#f3faff}
+.jk-card.letter:not(:disabled):hover,.jk-card.letter.on{border-color:var(--gold);background:#fffaf0}
+.jk-card:disabled{cursor:default;opacity:1}
+.jk-card.got{animation:jkGot .6s cubic-bezier(.2,1.4,.4,1) both}
+@keyframes jkGot{0%{transform:scale(.9)}60%{transform:scale(1.06)}100%{transform:scale(1)}}
+.jk-card b{font:700 21px/1.1 "Barlow Condensed",sans-serif}
+.jk-desc{font-size:13px;line-height:1.35;color:var(--ink)}
+.jk-where{font-size:12px;color:var(--muted)}
+.jk-have{margin-top:auto;font-size:13px;color:var(--muted)}.jk-have b{font-size:17px;color:var(--ink)}
+@media(max-width:420px){.jk-cards{gap:8px}.jk-card{padding:12px 8px 10px}.jk-desc{font-size:12px}}
+.jk-use{display:inline-flex;align-items:center;gap:7px;padding:7px 10px 7px 8px;border-radius:12px;border:1.5px solid var(--line);background:var(--panel);font-weight:600;font-size:14px;cursor:pointer;white-space:nowrap}
+.jk-use.freeze{border-color:#9fd2f5;background:#f2f9ff;color:#1d5fae}
+.jk-use.letter{border-color:#f7cf86;background:#fff8ea;color:#8a5200}
+.jk-use:not(:disabled):hover{transform:translateY(-1px);box-shadow:0 4px 12px #1e3a5f1a}
+.jk-use:disabled{opacity:.5;cursor:not-allowed}
+.jk-use.used{opacity:.75}
+.jk-count{min-width:22px;padding:1px 6px;border-radius:999px;background:#fff;border:1px solid currentColor;font:800 13px/1.3 "Barlow Condensed",sans-serif;text-align:center}
+.jk-row{display:flex;justify-content:flex-end}
+.quiz-timer-row{align-items:center;gap:10px;flex-wrap:wrap}
+.cw-tools{gap:8px;flex-wrap:wrap}
+.cw-tools .cw-star-preview{margin-left:auto}
+.cw-letter.revealed.jokered{color:#b86e00;background:#fff4dc}
+.duel-timer.frozen{border-color:#7cc4f2;background:linear-gradient(180deg,#eef8ff,#ddefff);box-shadow:0 0 0 4px #7cc4f233;animation:none}
+.duel-timer.frozen b{color:#2f80ed;animation:none}
+.duel-timer.frozen span{color:#1d5fae}
+.duel-timer.frozen .duel-timer-bar i{background:#7cc4f2}

@@ -17,6 +17,7 @@ import { Countdown, useNow } from './Duel';
 import { GuessInput } from './GuessInput';
 import { SeatName, useSeatProfiles } from './Avatar';
 import { QuestionCard, Reveal } from './PlayScreen';
+import { FreezeButton } from './Jokers';
 
 const seatCls = (s: Seat) => (s === 0 ? 'p1' : 'p2');
 const other = (s: Seat): Seat => (s === 0 ? 1 : 0);
@@ -88,7 +89,8 @@ function GuessStage({ s, q, me, now, session }: { s: QuizState; q: Question; me:
   return (
     <>
       <div className="quiz-timer-row">
-        <Countdown deadline={s.deadline} total={QUIZ_GUESS_MS} now={now} label="sn kaldı" />
+        <Countdown deadline={s.deadline} total={QUIZ_GUESS_MS} now={now} label="sn kaldı" frozenUntil={s.frozenUntil} frozenBy={s.frozenBy !== undefined ? s.names[s.frozenBy] : undefined} />
+        {!locked && <FreezeButton s={s} seat={me} round={s.round} onFreeze={() => session.send({ type: 'freeze', seat: me })} />}
       </div>
       <QuestionCard q={q} round={s.round} total={s.qids.length} />
       {!locked ? (

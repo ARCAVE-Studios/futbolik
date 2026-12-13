@@ -14,6 +14,7 @@
 import type { Question } from '../../types';
 import { absError } from '../number';
 import { roundPoints } from '../game';
+import { applyFreeze, canFreeze, clearFreeze, validFreezeFields, type Freezable } from '../jokers';
 
 export type Seat = 0 | 1;
 
@@ -33,7 +34,7 @@ export interface QuizRound {
   winner: Seat | null;
 }
 
-export interface QuizState {
+export interface QuizState extends Freezable {
   mode: 'yakin';
   names: [string, string];
   scores: [number, number];
@@ -54,7 +55,11 @@ export interface QuizState {
   rev: number;
 }
 
-export type QuizIntent = { type: 'guess'; seat: Seat; value: number } | { type: 'next' };
+export type QuizIntent =
+  | { type: 'guess'; seat: Seat; value: number }
+  /** Süre Dondur jokeri: tahmin süresini 15 sn dondurur (oyuncu başına soru başına bir kez; kilitledikten sonra olmaz) */
+  | { type: 'freeze'; seat: Seat }
+  | { type: 'next' };
 export type QuizAction = (QuizIntent | { type: 'tick' }) & { now: number };
 
 /** Soru kimliğinden soruya (gerçek oyunda yerleşik banka) */
@@ -90,7 +95,7 @@ function endRound(s: QuizState, bank: QuizBank, now: number): QuizState {
   const qid = s.qids[s.round - 1];
   const res = scoreQuizRound(s.round, qid, s.guesses, bank(qid));
   const scores: [number, number] = [s.scores[0] + res.points[0], s.scores[1] + res.points[1]];
-  return { ...s, scores, phase: 'result', deadline: now + QUIZ_RESULT_MS, last: res, history: [...s.history, res], rev: s.rev + 1 };
+  return { ...clearFreeze(s), scores, phase: 'result', deadline: now + QUIZ_RESULT_MS, last: res, history: [...s.history, res], rev: s.rev + 1 };
 }
 
 export const quizWinner = (scores: [number, number]): Seat | null => (scores[0] === scores[1] ? null : scores[0] > scores[1] ? 0 : 1);
@@ -109,10 +114,14 @@ export function reduceQuiz(s: QuizState, a: QuizAction, bank: QuizBank): QuizSta
       const next = { ...s, guesses, locked, rev: s.rev + 1 };
       return locked[0] && locked[1] ? endRound(next, bank, a.now) : next;
     }
+    case 'freeze': {
+      if (s.phase !== 'guess' || a.now > s.deadline || (a.seat !== 0 && a.seat !== 1) || s.locked[a.seat] || !canFreeze(s, a.seat)) return s;
+      return applyFreeze(s, a.seat, a.now);
+    }
     case 'next': {
       if (s.phase !== 'result') return s;
       if (s.round >= s.qids.length) return { ...s, phase: 'over', winner: quizWinner(s.scores), rev: s.rev + 1 };
-      return { ...s, round: s.round + 1, phase: 'guess', deadline: a.now + QUIZ_GUESS_MS, guesses: [null, null], locked: [false, false], rev: s.rev + 1 };
+      return { ...clearFreeze(s), round: s.round + 1, phase: 'guess', deadline: a.now + QUIZ_GUESS_MS, guesses: [null, null], locked: [false, false], rev: s.rev + 1 };
     }
     case 'tick': {
       if (a.now < s.deadline) return s;
@@ -132,7 +141,7 @@ export function hideGuesses(s: QuizState): QuizState {
 
 export function shiftQuizDeadline(s: QuizState, ms: number): QuizState {
   if (ms <= 0 || s.phase === 'over') return s;
-  return { ...s, deadline: s.deadline + ms, rev: s.rev + 1 };
+  return { ...s, deadline: s.deadline + ms, frozenUntil: s.frozenUntil === undefined ? undefined : s.frozenUntil + ms, rev: s.rev + 1 };
 }
 
 /**
@@ -142,7 +151,7 @@ export function shiftQuizDeadline(s: QuizState, ms: number): QuizState {
 export function restartQuizTimer(s: QuizState, now: number): QuizState {
   if (s.phase === 'over') return s;
   const locked: [boolean, boolean] = [s.guesses[0] !== null, s.guesses[1] !== null];
-  return { ...s, locked: s.phase === 'guess' ? locked : s.locked, deadline: now + (s.phase === 'guess' ? QUIZ_GUESS_MS : QUIZ_RESULT_MS), rev: s.rev + 1 };
+  return { ...s, frozenUntil: undefined, locked: s.phase === 'guess' ? locked : s.locked, deadline: now + (s.phase === 'guess' ? QUIZ_GUESS_MS : QUIZ_RESULT_MS), rev: s.rev + 1 };
 }
 
 const isNumOrNull = (x: unknown) => x === null || (typeof x === 'number' && Number.isFinite(x));
@@ -154,5 +163,5 @@ export function validQuizState(v: unknown): v is QuizState {
   return !!x && typeof x === 'object' && x.mode === 'yakin' && isPair(x.names, (n) => typeof n === 'string')
     && isPair(x.scores, (n) => typeof n === 'number') && typeof x.round === 'number' && typeof x.deadline === 'number' && typeof x.rev === 'number'
     && ['guess', 'result', 'over'].includes(x.phase) && Array.isArray(x.qids) && x.qids.length > 0 && x.qids.every((q) => typeof q === 'string')
-    && x.round >= 1 && x.round <= x.qids.length && isPair(x.guesses, isNumOrNull) && isPair(x.locked, (b) => typeof b === 'boolean') && Array.isArray(x.history);
+    && x.round >= 1 && x.round <= x.qids.length && isPair(x.guesses, isNumOrNull) && isPair(x.locked, (b) => typeof b === 'boolean') && Array.isArray(x.history) && validFreezeFields(x);
 }

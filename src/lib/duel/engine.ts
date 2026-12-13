@@ -15,6 +15,8 @@
  *    üzerinden sorulur (gerçek oyunda futbolcu havuzu: src/lib/duel/world.ts).
  */
 
+import { applyFreeze, canFreeze, clearFreeze, type Freezable } from '../jokers';
+
 export type DuelMode = 'teams' | 'teamNat';
 export type Seat = 0 | 1;
 export type PickKind = 'team' | 'nat';
@@ -55,7 +57,7 @@ export interface RoundResult {
   examples: string[];
 }
 
-export interface DuelState {
+export interface DuelState extends Freezable {
   mode: DuelMode;
   names: [string, string];
   scores: [number, number];
@@ -86,6 +88,8 @@ export interface DuelState {
 export type DuelIntent =
   | { type: 'pick'; seat: Seat; value: string }
   | { type: 'guess'; seat: Seat; text: string; pickedId?: string | null }
+  /** Süre Dondur jokeri: tahmin süresini 15 sn dondurur (oyuncu başına raunt başına bir kez) */
+  | { type: 'freeze'; seat: Seat }
   | { type: 'next' };
 
 export type DuelAction = (DuelIntent | { type: 'tick' }) & { now: number };
@@ -127,7 +131,7 @@ function rand(seed: number): [number, number] {
 }
 
 function startRound(s: DuelState, round: number, now: number): DuelState {
-  return { ...s, round, phase: 'pick', picks: [], queue: pickOrder(s.mode, round), deadline: now + PICK_MS, guesses: [], answerCount: 0, rev: s.rev + 1 };
+  return { ...clearFreeze(s), round, phase: 'pick', picks: [], queue: pickOrder(s.mode, round), deadline: now + PICK_MS, guesses: [], answerCount: 0, rev: s.rev + 1 };
 }
 
 export function newDuel(mode: DuelMode, names: [string, string], now: number, seed = (now % 2147483647) | 0): DuelState {
@@ -144,7 +148,7 @@ function applyPick(s: DuelState, w: DuelWorld, value: string, auto: boolean, now
   const queue = s.queue.slice(1);
   if (queue.length) return { ...s, picks, queue, deadline: now + PICK_MS, rev: s.rev + 1 };
   const answers = w.answers(picks);
-  return { ...s, picks, queue, phase: 'guess', deadline: now + GUESS_MS, guesses: [], answerCount: answers.length, rev: s.rev + 1 };
+  return { ...clearFreeze(s), picks, queue, phase: 'guess', deadline: now + GUESS_MS, guesses: [], answerCount: answers.length, rev: s.rev + 1 };
 }
 
 function endRound(s: DuelState, w: DuelWorld, winner: Seat | null, now: number, answer?: { id: string; name: string }): DuelState {
@@ -158,7 +162,7 @@ function endRound(s: DuelState, w: DuelWorld, winner: Seat | null, now: number, 
   if (winner !== null) scores[winner] += 1;
   const over = scores[0] >= TARGET_SCORE || scores[1] >= TARGET_SCORE || s.round >= MAX_ROUNDS;
   return {
-    ...s, scores, last: res, history: [...s.history, res], phase: 'result', deadline: now + RESULT_MS, rev: s.rev + 1,
+    ...clearFreeze(s), scores, last: res, history: [...s.history, res], phase: 'result', deadline: now + RESULT_MS, rev: s.rev + 1,
     winner: over ? (scores[0] === scores[1] ? null : scores[0] > scores[1] ? 0 : 1) : null,
   };
 }
@@ -187,6 +191,10 @@ export function reduce(s: DuelState, a: DuelAction, w: DuelWorld): DuelState {
       const next = { ...s, guesses: [...s.guesses, rec], rev: s.rev + 1 };
       if (verdict.kind === 'correct') return endRound(next, w, a.seat, a.now, { id: verdict.playerId, name: verdict.name });
       return next;
+    }
+    case 'freeze': {
+      if (s.phase !== 'guess' || a.now > s.deadline || (a.seat !== 0 && a.seat !== 1) || !canFreeze(s, a.seat)) return s;
+      return applyFreeze(s, a.seat, a.now);
     }
     case 'next': {
       if (s.phase !== 'result') return s;
@@ -217,12 +225,12 @@ export const secondsLeft = (s: DuelState, now: number) => Math.max(0, Math.ceil(
 /** Duraklatmadan sonra (rakip bağlantısı koptuğunda geçen süre kadar) geçerli aşamanın bitiş anını ileri kaydırır. */
 export function shiftDeadline(s: DuelState, ms: number): DuelState {
   if (ms <= 0 || s.phase === 'over') return s;
-  return { ...s, deadline: s.deadline + ms, rev: s.rev + 1 };
+  return { ...s, deadline: s.deadline + ms, frozenUntil: s.frozenUntil === undefined ? undefined : s.frozenUntil + ms, rev: s.rev + 1 };
 }
 
-/** Kaydedilmiş bir oyun geri yüklenirken geçerli aşamanın süresini baştan başlatır. */
+/** Kaydedilmiş bir oyun geri yüklenirken geçerli aşamanın süresini baştan başlatır (donma biter, kullanılan jokerler sayılı kalır). */
 export function restartTimer(s: DuelState, now: number): DuelState {
   if (s.phase === 'over') return s;
   const total = s.phase === 'pick' ? PICK_MS : s.phase === 'guess' ? GUESS_MS : RESULT_MS;
-  return { ...s, deadline: now + total, rev: s.rev + 1 };
+  return { ...s, deadline: now + total, frozenUntil: undefined, rev: s.rev + 1 };
 }
