@@ -1,5 +1,7 @@
 /**
- * Oda kodlu çevrimiçi oyun: lobi (oda kur / koda katıl), bekleme odası ve oyun ekranı.
+ * Çevrimiçi oyun: lobi (rakip bul / oda kur / koda katıl), rakip arama, bekleme odası ve oyun ekranı.
+ * "Rakip bul": find_match kuyruğu (supabase/migrations/004_matchmaking.sql). Eşleşince sunucu odayı kurar; oyun oda
+ * kodlu oyunla aynıdır (aynı oturum ve kanal), yalnızca kod paylaşılmaz.
  * Modlar: iki düello modu ve "Yakın Olan Kazanır" (oda modu 'yakin', oyun ekranı src/components/OnlineQuiz.tsx).
  * Yalnızca web derlemesinde (__SUPABASE__) görünür; iki oyuncu da giriş yapmış olmalı (e-posta ya da Google).
  *
@@ -10,11 +12,11 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { sfx } from '../lib/fx';
 import { MODE_TITLE, TARGET_SCORE } from '../lib/duel/engine';
-import { OnlineDuelSession, normalizeRoomCode, RECONNECT_MS, ROOM_CODE_LEN, ROOM_MODES, type NetState, type RoomMode } from '../lib/duel/online';
+import { OnlineDuelSession, normalizeRoomCode, PROTOCOL, RECONNECT_MS, ROOM_CODE_LEN, ROOM_MODES, type NetState, type RoomMode } from '../lib/duel/online';
 import { OnlineQuizSession, quizBankVersion } from '../lib/quiz/online';
 import { QUIZ_DEFAULT_ROUNDS, QUIZ_GUESS_MS, QUIZ_ROUND_OPTIONS } from '../lib/quiz/engine';
 import { DEFAULT_QUESTIONS } from '../data/questions';
-import { createRoom, joinRoom, leaveRoom, openTransport, ROOM_ERROR_TEXT, RoomError, type RoomInfo } from '../lib/duel/room';
+import { cancelMatch, createRoom, findMatch, joinRoom, leaveRoom, openTransport, ROOM_ERROR_TEXT, RoomError, type RoomInfo } from '../lib/duel/room';
 import { POOL_INFO } from '../data/players/pool';
 import { ALL_TEAMS } from '../data/leagues';
 import { NATIONS } from '../data/nations';
@@ -31,6 +33,15 @@ const PENDING_KEY = 'fsg.duel.pending';
 /** Online "Yakın Olan Kazanır" için soru bankası sürümü (iki tarafta aynı yerleşik sorular olmalı) */
 const QUIZ_VERSION = quizBankVersion(DEFAULT_QUESTIONS);
 const ROUNDS_KEY = 'fsg.quizroom.rounds';
+
+/** Rakip ararken sunucuya kaç ms'de bir sorulur (aynı zamanda "hâlâ buradayım" sinyali; sunucu 15 sn'de düşürür) */
+export const MATCH_POLL_MS = 2000;
+/** Bu kadar sürede rakip çıkmazsa arama durur */
+export const MATCH_GIVE_UP_MS = 3 * 60_000;
+/** Eşleşilen rakip bu sürede odaya bağlanmazsa yeniden aranır */
+export const MATCH_CONNECT_MS = 20_000;
+/** Eşleştirme anahtarı: yalnızca aynı mod + aynı veri/soru sürümü + aynı protokoldeki oyuncular eşleşir */
+const matchVersion = (m: RoomMode) => (isQuiz(m) ? `q:${QUIZ_VERSION}` : `d:${DATA_VERSION}`) + `:p${PROTOCOL}`;
 
 /**
  * Açılışta: adres çubuğundaki ?oda=KOD ya da girişten önce bekletilen istek.
@@ -61,7 +72,7 @@ function setRoomInUrl(code: string | null) {
 export const inviteLink = (code: string) => `${window.location.origin}${window.location.pathname}?oda=${code}`;
 
 type RoomSession = OnlineDuelSession | OnlineQuizSession;
-type Phase = { k: 'menu' } | { k: 'busy'; msg: string } | { k: 'room'; info: RoomInfo; session: RoomSession };
+type Phase = { k: 'menu' } | { k: 'busy'; msg: string } | { k: 'search'; mode: RoomMode; since: number } | { k: 'room'; info: RoomInfo; session: RoomSession };
 
 function loadRounds(): number {
   try { const n = Number(localStorage.getItem(ROUNDS_KEY)); if ((QUIZ_ROUND_OPTIONS as readonly number[]).includes(n)) return n; } catch { /* yoksay */ }
@@ -74,6 +85,7 @@ export function OnlineDuel({ mode, joinCode, onActiveChange, onHome, onLocal }: 
   const auth = useAuth();
   const [phase, setPhase] = useState<Phase>({ k: 'menu' });
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
   const [roomMode, setRoomMode] = useState<RoomMode>(mode);
   const [rounds, setRounds] = useState(loadRounds);
   const autoJoined = useRef(false);
@@ -93,18 +105,20 @@ export function OnlineDuel({ mode, joinCode, onActiveChange, onHome, onLocal }: 
     return () => { s.leave(); void leaveRoom(info.code); setRoomInUrl(null); };
   }, [phase]);
 
-  const enter = useCallback(async (how: { create: RoomMode } | { join: string }) => {
+  const enter = useCallback(async (how: { create: RoomMode } | { join: string } | { matched: RoomInfo }) => {
     if (!auth.user) return;
     setError('');
-    setPhase({ k: 'busy', msg: 'create' in how ? 'Oda kuruluyor…' : 'Odaya giriliyor…' });
+    setNotice('');
+    setPhase({ k: 'busy', msg: 'create' in how ? 'Oda kuruluyor…' : 'matched' in how ? 'Rakip bulundu, maça bağlanılıyor…' : 'Odaya giriliyor…' });
     try {
       // Futbolcu havuzu ilk kez açılırken arayüz donmasın diye bir kare bekle
       await new Promise((r) => setTimeout(r, 30));
-      const info = 'create' in how ? await createRoom(how.create) : await joinRoom(how.join);
+      const info = 'create' in how ? await createRoom(how.create) : 'matched' in how ? how.matched : await joinRoom(how.join);
       const transport = await openTransport(info.code, auth.user.id);
       const base = { role: info.role, code: info.code, selfName: auth.user.name, transport };
+      // Rastgele eşleşmede soru sayısını kimse seçmez: varsayılan kullanılır
       const session: RoomSession = info.mode === 'yakin'
-        ? new OnlineQuizSession({ ...base, questions: DEFAULT_QUESTIONS, rounds, version: QUIZ_VERSION })
+        ? new OnlineQuizSession({ ...base, questions: DEFAULT_QUESTIONS, rounds: info.matched ? QUIZ_DEFAULT_ROUNDS : rounds, version: QUIZ_VERSION })
         : new OnlineDuelSession({ ...base, mode: info.mode, world: getWorld(), version: DATA_VERSION });
       setRoomInUrl(info.code);
       setPhase({ k: 'room', info, session });
@@ -126,6 +140,64 @@ export function OnlineDuel({ mode, joinCode, onActiveChange, onHome, onLocal }: 
     void enter({ join: joinCode });
   }, [joinCode, auth.ready, auth.user, enter]);
 
+  const enterRef = useRef(enter);
+  enterRef.current = enter;
+
+  // Rakip arama: MATCH_POLL_MS'de bir find_match. Vazgeçilirse / ekrandan çıkılırsa kuyruktan çıkılır.
+  const searching = phase.k === 'search' ? phase : null;
+  useEffect(() => {
+    if (!searching) return;
+    let stop = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const poll = async () => {
+      if (stop) return;
+      if (Date.now() - searching.since > MATCH_GIVE_UP_MS) {
+        stop = true;
+        void cancelMatch();
+        setNotice('Şu an bu modda rakip bulunamadı. Biraz sonra tekrar dene ya da bir oda kurup kodu arkadaşına gönder.');
+        setPhase({ k: 'menu' });
+        return;
+      }
+      try {
+        const info = await findMatch(searching.mode, matchVersion(searching.mode));
+        if (info) {
+          // Bu arada vazgeçildiyse kurulan oda kapatılır (rakip yeniden aramaya döner)
+          if (stop) { void leaveRoom(info.code); return; }
+          stop = true;
+          sfx.correct();
+          void enterRef.current({ matched: info });
+          return;
+        }
+      } catch (e) {
+        if (stop) return;
+        console.warn('[rakip bul]', e);
+        stop = true;
+        setError(e instanceof RoomError ? ROOM_ERROR_TEXT[e.reason] : ROOM_ERROR_TEXT.unavailable);
+        setPhase({ k: 'menu' });
+        return;
+      }
+      if (!stop) timer = setTimeout(poll, MATCH_POLL_MS);
+    };
+    void poll();
+    return () => {
+      if (timer) clearTimeout(timer);
+      if (!stop) { stop = true; void cancelMatch(); }
+    };
+  }, [searching]);
+
+  const search = (m: RoomMode) => { setError(''); setNotice(''); setPhase({ k: 'search', mode: m, since: Date.now() }); };
+
+  // Eşleşilen rakip odaya hiç bağlanmazsa (sekmesini kapattı, vazgeçti) aramaya geri dön
+  const matchedWaiting = phase.k === 'room' && phase.info.matched && !started ? phase.info : null;
+  useEffect(() => {
+    if (!matchedWaiting) return;
+    const t = setTimeout(() => {
+      setPhase({ k: 'search', mode: matchedWaiting.mode, since: Date.now() });
+      setNotice('Rakip maça bağlanamadı. Yeni rakip aranıyor…');
+    }, MATCH_CONNECT_MS);
+    return () => clearTimeout(t);
+  }, [matchedWaiting]);
+
   const leave = () => { setPhase({ k: 'menu' }); };
   const goHome = () => { setPhase({ k: 'menu' }); onHome(); };
 
@@ -138,9 +210,9 @@ export function OnlineDuel({ mode, joinCode, onActiveChange, onHome, onLocal }: 
     return (
       <div className="duel online-lobby">
         <section className="panel duel-intro">
-          <p className="kicker">Online oda · Oda kodu ile{joinCode ? '' : ` · ${ROOM_MODE_TITLE[roomMode]}`}</p>
-          <h1>Arkadaşınla online oyna</h1>
-          <p className="lede">Online odalar için giriş yapman gerekiyor (e-posta ya da Google). Giriş yaptıktan sonra bu ekrana geri dönersin{joinCode ? <> ve <b>{joinCode}</b> odasına otomatik girersin</> : null}.</p>
+          <p className="kicker">Online{joinCode ? ' · Oda kodu ile' : ` · ${ROOM_MODE_TITLE[roomMode]}`}</p>
+          <h1>{joinCode ? 'Arkadaşınla online oyna' : 'Online oyna'}</h1>
+          <p className="lede">Online oyun için giriş yapman gerekiyor (e-posta ya da Google). Giriş yaptıktan sonra bu ekrana geri dönersin{joinCode ? <> ve <b>{joinCode}</b> odasına otomatik girersin</> : null}.</p>
           {auth.error && <p className="err">{auth.error}</p>}
           <div className="row wrap">
             <button className="btn primary big" data-testid="online-signin" onClick={() => {
@@ -156,6 +228,8 @@ export function OnlineDuel({ mode, joinCode, onActiveChange, onHome, onLocal }: 
 
   if (phase.k === 'busy') return <div className="duel"><section className="panel duel-wait" data-testid="online-busy"><span className="fx-loading">{phase.msg}</span></section></div>;
 
+  if (phase.k === 'search') return <SearchingRoom mode={phase.mode} since={phase.since} notice={notice} onCancel={leave} />;
+
   if (phase.k === 'room') {
     const { session: s, info } = phase;
     if (!started || !net) return <WaitingRoom info={info} net={net} onLeave={leave} />;
@@ -167,21 +241,28 @@ export function OnlineDuel({ mode, joinCode, onActiveChange, onHome, onLocal }: 
   return (
     <div className="duel online-lobby">
       <section className="panel duel-intro">
-        <p className="kicker">Online oda · Oda kodu ile · {isQuiz(roomMode) ? 'Tam isabet 2, en yakın tahmin 1 puan' : `İlk ${TARGET_SCORE} puan kazanır`}</p>
-        <h1>Arkadaşınla online oyna</h1>
-        <p className="lede">Bir oda kur ve kodu arkadaşına gönder ya da arkadaşının verdiği kodla odaya katıl. Rastgele eşleşme yok: yalnızca kodu bilen arkadaşın girebilir.</p>
+        <p className="kicker">Online · {isQuiz(roomMode) ? 'Tam isabet 2, en yakın tahmin 1 puan' : `İlk ${TARGET_SCORE} puan kazanır`}</p>
+        <h1>Online oyna</h1>
+        <p className="lede">Rastgele bir rakiple eşleş ya da bir oda kurup kodu arkadaşına gönder.</p>
+        <div className="seg sm online-mode" role="radiogroup" aria-label="Oyun modu">
+          {ROOM_MODES.map((m) => (
+            <button key={m} type="button" role="radio" aria-checked={roomMode === m} className={roomMode === m ? 'on' : ''} onClick={() => setRoomMode(m)} data-testid={`online-mode-${m}`}>{ROOM_MODE_TITLE[m]}</button>
+          ))}
+        </div>
         {isQuiz(roomMode) && <p className="muted">Yakın Olan Kazanır: ikiniz aynı soruyu kendi cihazınızda aynı anda cevaplarsınız; rakibin tahmini cevapla birlikte açıklanır. Her soru için {QUIZ_GUESS_MS / 1000} saniye var.</p>}
         <p className="muted">Giriş yapan: <b>{auth.user.name}</b> · Rakibin bu adı görür.</p>
       </section>
       {error && <p className="err panel" role="alert" data-testid="online-error">{error}</p>}
+      {notice && !error && <p className="panel hint" role="status" data-testid="online-notice">{notice}</p>}
+      <section className="panel online-card online-match">
+        <h2>Rakip bul</h2>
+        <p className="muted">{ROOM_MODE_TITLE[roomMode]} oynamak isteyen biriyle otomatik eşleşirsin; maç kendiliğinden başlar.{isQuiz(roomMode) ? ` Rastgele maçlar ${QUIZ_DEFAULT_ROUNDS} soru.` : ''}</p>
+        <button className="btn primary big" onClick={() => { sfx.start(); search(roomMode); }} data-testid="online-find">Rakip bul</button>
+      </section>
+      <h2 className="duel-sub">Arkadaşınla oyna</h2>
       <div className="online-cards">
         <section className="panel online-card">
           <h2>Oda kur</h2>
-          <div className="seg sm online-mode" role="radiogroup" aria-label="Oyun modu">
-            {ROOM_MODES.map((m) => (
-              <button key={m} type="button" role="radio" aria-checked={roomMode === m} className={roomMode === m ? 'on' : ''} onClick={() => setRoomMode(m)} data-testid={`online-mode-${m}`}>{ROOM_MODE_TITLE[m]}</button>
-            ))}
-          </div>
           {isQuiz(roomMode) && (
             <div className="seg sm online-mode" role="radiogroup" aria-label="Soru sayısı">
               {QUIZ_ROUND_OPTIONS.map((n) => (
@@ -190,7 +271,7 @@ export function OnlineDuel({ mode, joinCode, onActiveChange, onHome, onLocal }: 
               ))}
             </div>
           )}
-          <p className="muted">Odayı kuran 1. oyuncu olur; rakibin 2. oyuncu.</p>
+          <p className="muted">{ROOM_MODE_TITLE[roomMode]} · Odayı kuran 1. oyuncu olur; rakibin 2. oyuncu.</p>
           <button className="btn primary big" onClick={() => { sfx.start(); void enter({ create: roomMode }); }} data-testid="online-create">Oda kur</button>
         </section>
         <JoinCard onJoin={(c) => void enter({ join: c })} />
@@ -234,8 +315,10 @@ function WaitingRoom({ info, net, onLeave }: { info: RoomInfo; net: NetState | n
   return (
     <div className="duel online-lobby">
       <section className="panel online-room" data-testid="online-room">
-        <p className="kicker" data-testid="online-room-mode">{ROOM_MODE_TITLE[info.mode]} · {info.role === 'host' ? 'Odanı kurdun' : 'Odaya girdin'}</p>
-        {info.role === 'host' ? (
+        <p className="kicker" data-testid="online-room-mode">{ROOM_MODE_TITLE[info.mode]} · {info.matched ? 'Rakip bulundu' : info.role === 'host' ? 'Odanı kurdun' : 'Odaya girdin'}</p>
+        {info.matched ? (
+          <h1 data-testid="online-matched">{(info.role === 'host' ? info.guestName : info.hostName) || 'Rakibin'} ile maç</h1>
+        ) : info.role === 'host' ? (
           <>
             <h1>Kodu arkadaşına gönder</h1>
             <div className="online-code" aria-label={`Oda kodu ${info.code.split('').join(' ')}`} data-testid="online-room-code">
@@ -256,11 +339,31 @@ function WaitingRoom({ info, net, onLeave }: { info: RoomInfo; net: NetState | n
             : ended === 'opponent-left' || ended === 'opponent-quit' ? <span className="err">{info.role === 'host' ? 'Rakibin' : 'Oda sahibi'} odadan ayrıldı.</span>
             : link0 === 'offline' ? <span className="err">Sunucuya bağlanılamadı. İnternetini kontrol et; bağlantı gelince kendiliğinden devam eder.</span>
             : link0 === 'connecting' ? <span className="fx-loading">Odaya bağlanılıyor…</span>
+            : info.matched ? <span className="fx-loading">Rakibin bağlanıyor, maç birazdan başlıyor…</span>
             : info.role === 'host' ? <span className="fx-loading">Arkadaşının katılması bekleniyor…</span>
             : <span className="fx-loading">{info.hostName} bekleniyor…</span>}
         </p>
-        <p className="hint center">Arkadaşın da giriş yapmış olmalı. Oda 6 saat açık kalır.</p>
-        <p className="center"><button className="btn ghost" onClick={onLeave} data-testid="online-leave">Odayı kapat</button></p>
+        {!info.matched && <p className="hint center">Arkadaşın da giriş yapmış olmalı. Oda 6 saat açık kalır.</p>}
+        <p className="center"><button className="btn ghost" onClick={onLeave} data-testid="online-leave">{info.matched ? 'Vazgeç' : 'Odayı kapat'}</button></p>
+      </section>
+    </div>
+  );
+}
+
+function SearchingRoom({ mode, since, notice, onCancel }: { mode: RoomMode; since: number; notice: string; onCancel: () => void }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(t); }, []);
+  const sec = Math.max(0, Math.floor((now - since) / 1000));
+  const clock = `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
+  return (
+    <div className="duel online-lobby">
+      <section className="panel online-room online-search" data-testid="online-search">
+        <p className="kicker">{ROOM_MODE_TITLE[mode]} · Rakip bul</p>
+        <h1><span className="fx-loading">Rakip aranıyor…</span></h1>
+        <p className="online-search-clock" aria-label={`${sec} saniyedir aranıyor`}>{clock}</p>
+        {notice && <p className="hint center" role="status">{notice}</p>}
+        <p className="hint center">Aynı modu seçen biri gelince maç kendiliğinden başlar. Bu ekranda kal.</p>
+        <p className="center"><button className="btn ghost" onClick={onCancel} data-testid="online-cancel">Vazgeç</button></p>
       </section>
     </div>
   );
