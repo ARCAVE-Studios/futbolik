@@ -6,7 +6,11 @@
 const KEY = 'fsg.cengel.v1';
 
 export interface CwLevelRec { stars: 1 | 2 | 3; hints: number; ms: number; at: string }
-export interface CwProgress { level: number; sig: string; entries: string[]; revealed: number[]; hints: number; ms: number }
+export interface CwProgress {
+  level: number; sig: string; entries: string[]; revealed: number[]; hints: number; ms: number;
+  /** Harf Aç jokeriyle açılan kutular (revealed içinde de yer alır; ipucu sayılmaz) */
+  jokered?: number[];
+}
 export interface CwStore { v: 1; done: Record<number, CwLevelRec>; cur: CwProgress | null }
 
 const EMPTY = (): CwStore => ({ v: 1, done: {}, cur: null });

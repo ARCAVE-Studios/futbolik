@@ -11,6 +11,8 @@ import { Scoreboard, ConfirmDialog, SoundToggle } from './components/common';
 import { AccountButton } from './components/Account';
 import { AuthDialog } from './components/AuthDialog';
 import { ProfileSetup } from './components/ProfileSetup';
+import { DailyJokerDialog, JokerChip } from './components/Jokers';
+import { useAuth } from './contexts/AuthContext';
 import { installTapSounds, sfx } from './lib/fx';
 import { DailyScreen, ShareCard } from './components/Daily';
 import { HigherLower } from './components/HigherLower';
@@ -69,6 +71,7 @@ export default function App() {
   const [daily, setDaily] = useState<DailyRecord[]>(loadDaily);
   const [lastDaily, setLastDaily] = useState<DailyRecord | null>(null);
   const today = useIstanbulDay();
+  const auth = useAuth();
   // Günün soruları herkes için aynı olsun diye kullanıcının düzenlediği banka değil, yerleşik banka kullanılır.
   const todayQuestions = useMemo(() => dailyQuestions(today, DEFAULT_QUESTIONS), [today]);
 
@@ -135,6 +138,7 @@ export default function App() {
           <span>Yakın Olan Kazanır</span>
         </button>
         <nav>
+          {!playing && <JokerChip />}
           <AccountButton />
           <SoundToggle />
           {playing ? <button className="btn ghost sm" onClick={() => setQuitOpen(true)}>Oyundan çık</button>
@@ -188,6 +192,8 @@ export default function App() {
       <AuthDialog />
       {/* Oyun sürerken karşılama penceresi araya girmesin; oyun bitince açılır */}
       <ProfileSetup hidden={playing} />
+      {/* Günlük joker: oyun sürerken ya da giriş/profil penceresi açıkken araya girmez */}
+      <DailyJokerDialog blocked={playing || !!auth.dialog || !!auth.profileDialog || quitOpen} />
     </div>
   );
 }

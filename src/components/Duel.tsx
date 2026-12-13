@@ -20,6 +20,8 @@ import type { NetState, RoomMode } from '../lib/duel/online';
 import { supabaseEnabled } from '../lib/supabase';
 import { OnlineDuel } from './OnlineDuel';
 import { SeatName, useSeatProfiles } from './Avatar';
+import { FreezeButton } from './Jokers';
+import { frozenLeft, timeLeft } from '../lib/jokers';
 
 const NAMES_KEY = 'fsg.duel.v1';
 const loadNames = (fallback: [string, string]): [string, string] => {
@@ -173,19 +175,21 @@ function DuelBoard({ s, me, net }: { s: DuelState; me: Seat | null; net: NetStat
   );
 }
 
-export function Countdown({ deadline, total, now, label }: { deadline: number; total: number; now: number; label: string }) {
-  const left = Math.max(0, deadline - now);
+export function Countdown({ deadline, total, now, label, frozenUntil, frozenBy }: { deadline: number; total: number; now: number; label: string; frozenUntil?: number; frozenBy?: string }) {
+  // Süre Dondur jokeri: donukken kalan süre donmanın başladığı andaki değerde sabit kalır
+  const frozen = frozenLeft({ frozenUntil }, now);
+  const left = timeLeft({ deadline, frozenUntil }, now);
   // Ekran saati en fazla 200 ms gecikmeli güncellendiği için 31 görünmesin
   const sec = Math.min(Math.ceil(left / 1000), Math.round(total / 1000));
   const pct = Math.max(0, Math.min(100, (left / total) * 100));
   const prevSec = useRef(sec);
   useEffect(() => {
-    if (sec !== prevSec.current && sec > 0 && sec <= 5) (sec <= 3 ? sfx.tickUrgent : sfx.tick)();
+    if (sec !== prevSec.current && sec > 0 && sec <= 5 && !frozen) (sec <= 3 ? sfx.tickUrgent : sfx.tick)();
     prevSec.current = sec;
-  }, [sec]);
+  }, [sec, frozen]);
   return (
-    <div className={`duel-timer${sec <= 5 ? ' low' : ''}`} role="timer" aria-label={`${label}: ${sec} saniye`}>
-      <b data-testid="duel-seconds">{sec}</b><span>{label}</span>
+    <div className={`duel-timer${sec <= 5 && !frozen ? ' low' : ''}${frozen ? ' frozen' : ''}`} role="timer" aria-label={`${label}: ${sec} saniye${frozen ? ', süre donduruldu' : ''}`} data-frozen={frozen ? 'true' : undefined}>
+      <b data-testid="duel-seconds">{sec}</b><span>{frozen ? <>❄ {frozenBy ? `${frozenBy} dondurdu` : 'donduruldu'} · {Math.ceil(frozen / 1000)} sn</> : label}</span>
       <div className="duel-timer-bar" aria-hidden="true"><i style={{ width: `${pct}%` }} /></div>
     </div>
   );
@@ -303,7 +307,7 @@ function GuessStage({ s, now, session }: { s: DuelState; now: number; session: D
             <p className="kicker">Raunt {s.round} · Doğru cevabı ilk yazan 1 puan alır</p>
             <h2>{s.mode === 'teams' ? 'İki takımda da forma giymiş bir futbolcu yaz' : 'Bu takımda forma giymiş, bu ülkeden bir futbolcu yaz'}</h2>
           </div>
-          <Countdown deadline={s.deadline} total={GUESS_MS} now={now} label="sn kaldı" />
+          <Countdown deadline={s.deadline} total={GUESS_MS} now={now} label="sn kaldı" frozenUntil={s.frozenUntil} frozenBy={s.frozenBy !== undefined ? s.names[s.frozenBy] : undefined} />
         </div>
         <PickChips s={s} />
       </section>
@@ -384,6 +388,7 @@ function GuessBox({ seat, s, session }: { seat: Seat; s: DuelState; session: Due
         )}
       </div>
       <button type="submit" className="btn primary" disabled={!text.trim()} data-testid={`guess-send-${seat}`}>Cevapla</button>
+      <div className="jk-row"><FreezeButton s={s} seat={seat} round={s.round} onFreeze={() => session.send({ type: 'freeze', seat })} /></div>
       {fb && <p key={mine.length} className={`gf-flash ${fb.cls}`} role="status" data-testid={`guess-fb-${seat}`}>{fb.msg}</p>}
       {mine.length > 1 && <p className="hint">Denemeler: {mine.map((g) => g.text).join(', ')}</p>}
     </form>

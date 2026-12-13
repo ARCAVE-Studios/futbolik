@@ -10,6 +10,8 @@ import {
 } from '../lib/crossword';
 import { loadCw, recordLevel, saveProgress, totalStars, unlockedLevel, type CwStore } from '../data/crosswordStore';
 import { CROSSWORD_BANK } from '../data/crosswordBank';
+import { useJokers } from '../contexts/JokerContext';
+import { JokerIcon } from './Jokers';
 
 const KEY_ROWS = ['QWERTYUIOPĞÜ', 'ASDFGHJKLŞİ', 'ZXCVBNMÖÇ'];
 const fmtTime = (ms: number) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
@@ -98,8 +100,9 @@ function LevelMap({ store, unlocked, onOpen }: { store: CwStore; unlocked: numbe
         <ol>
           <li>Bir harf kutusuna ya da ipucu kutusuna dokun. Seçili kelime renklenir, ipucu üstte büyük yazılır.</li>
           <li>Ekrandaki klavyeyle (ya da bilgisayar klavyesiyle) yaz. Aynı kutuya tekrar dokunursan yön değişir.</li>
-          <li>Kelime doğruysa yeşile döner ve kilitlenir; yanlışsa kutular sallanır. Çok sıkışırsan <b>Harf aç</b>.</li>
-          <li>Harf açmadan bitirirsen <b>3 yıldız</b>, en çok 2 harf açarsan <b>2 yıldız</b>, daha fazlasında <b>1 yıldız</b>. Seviyeyi istediğin zaman tekrar oynayıp yıldızını yükseltebilirsin.</li>
+          <li>Kelime doğruysa yeşile döner ve kilitlenir; yanlışsa kutular sallanır. Çok sıkışırsan <b>İpucu</b> al: seçili kelimeden bir harf açılır.</li>
+          <li>İpucu almadan bitirirsen <b>3 yıldız</b>, en çok 2 ipucu alırsan <b>2 yıldız</b>, daha fazlasında <b>1 yıldız</b>. Seviyeyi istediğin zaman tekrar oynayıp yıldızını yükseltebilirsin.</li>
+          <li><b>Harf Aç jokeri</b> de bir harf açar ama ipucu sayılmaz, yıldızın düşmez. Jokerleri her gün günlük jokerden kazanırsın.</li>
         </ol>
       </section>
     </div>
@@ -131,6 +134,8 @@ function Level({ level, onStore, onMap, onNext }: { level: number; onStore: (s: 
   const [entries, setEntries] = useState<string[]>(() => saved?.entries.length === puzzle.solution.length ? saved.entries : puzzle.solution.map(() => ''));
   const [revealed, setRevealed] = useState<number[]>(() => saved?.revealed || []);
   const [hints, setHints] = useState(saved?.hints || 0);
+  const [jokered, setJokered] = useState<number[]>(() => saved?.jokered || []);
+  const jokers = useJokers();
   const [sel, setSel] = useState<Sel>(() => firstSel(puzzle, saved?.entries));
   const [bad, setBad] = useState<number[]>([]);
   const [win, setWin] = useState<Win | null>(null);
@@ -158,9 +163,9 @@ function Level({ level, onStore, onMap, onNext }: { level: number; onStore: (s: 
   // İlerlemeyi kaydet (yarım kalan bulmaca)
   useEffect(() => {
     if (win) return;
-    setTimeout(() => onStore(saveProgress({ level, sig: puzzle.sig, entries, revealed, hints, ms: elapsed() })), 0);
+    setTimeout(() => onStore(saveProgress({ level, sig: puzzle.sig, entries, revealed, hints, jokered, ms: elapsed() })), 0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [entries, revealed, hints, win]);
+  }, [entries, revealed, hints, jokered, win]);
   useEffect(() => () => {
     // Çıkarken geçen süreyi de yaz
     const c = loadCw().cur;
@@ -256,17 +261,26 @@ function Level({ level, onStore, onMap, onNext }: { level: number; onStore: (s: 
     }
   };
 
-  const reveal = () => {
-    if (win || !word) return;
-    const target = !locked.has(sel.cell) && entries[sel.cell] !== puzzle.solution[sel.cell]
+  /** Seçili kelimede açılacak kutu: önce seçili kutu, yoksa kelimedeki ilk yanlış/boş kutu */
+  const revealTarget = (): number | undefined => {
+    if (!word) return undefined;
+    return !locked.has(sel.cell) && entries[sel.cell] !== puzzle.solution[sel.cell]
       ? sel.cell
       : word.cells.find((c) => !locked.has(c) && entries[c] !== puzzle.solution[c]);
+  };
+
+  /** Bir harf açar. İpucu (`joker` false) yıldız düşürür; Harf Aç jokeri düşürmez ama envanterden bir joker harcar. */
+  const reveal = (joker = false) => {
+    if (win || !word) return;
+    const target = revealTarget();
     if (target === undefined) return;
+    if (joker && !jokers.spend('letter')) return;
     const ents = entries.slice();
     ents[target] = puzzle.solution[target] as string;
     const rev = [...revealed, target];
-    const h = hints + 1;
+    const h = joker ? hints : hints + 1;
     setEntries(ents); setRevealed(rev); setHints(h);
+    if (joker) { setJokered((j) => [...j, target]); confettiBurst(gridRef.current?.querySelector(`[data-cell="${target}"]`), 10); }
     sfx.reveal();
     afterChange(ents, target, rev, h);
     if (!isSolved(puzzle, ents)) { const t = nextTarget(word, target, ents, lockedWith(ents, rev)); if (t) setSel(t); }
@@ -375,7 +389,7 @@ function Level({ level, onStore, onMap, onNext }: { level: number; onStore: (s: 
             const cls = ['cw-cell', 'cw-letter'];
             if (wordCells.has(i)) cls.push('inword');
             if (i === sel.cell && !win) cls.push('cur');
-            if (locked.has(i)) cls.push(revealed.includes(i) && !puzzle.words.some((w) => solvedWords.has(w.id) && w.cells.includes(i)) ? 'revealed' : 'ok');
+            if (locked.has(i)) cls.push(revealed.includes(i) && !puzzle.words.some((w) => solvedWords.has(w.id) && w.cells.includes(i)) ? (jokered.includes(i) ? 'revealed jokered' : 'revealed') : 'ok');
             if (bad.includes(i)) cls.push('bad');
             return (
               <button type="button" key={i} data-cell={i} className={cls.join(' ')} onClick={() => clickCell(i)} aria-label={`Harf kutusu${entries[i] ? `: ${entries[i]}` : ''}`}>
@@ -389,7 +403,11 @@ function Level({ level, onStore, onMap, onNext }: { level: number; onStore: (s: 
       {!win && (
         <>
           <div className="cw-tools">
-            <button type="button" className="btn ghost sm" onClick={reveal} data-testid="cw-reveal">💡 Harf aç{hints ? ` (${hints})` : ''}</button>
+            <button type="button" className="btn ghost sm" onClick={() => reveal(false)} data-testid="cw-reveal" title="Bir harf açar; yıldızın düşebilir">💡 İpucu{hints ? ` (${hints})` : ''}</button>
+            <button type="button" className="jk-use letter" onClick={() => reveal(true)} disabled={jokers.counts.letter <= 0 || !jokers.ready || revealTarget() === undefined}
+              title={jokers.counts.letter > 0 ? 'Harf Aç jokeri: bir harf açar, ipucu sayılmaz' : 'Harf Aç jokerin yok'} aria-label={`Harf Aç jokeri (${jokers.counts.letter} adet)`} data-testid="cw-joker">
+              <JokerIcon kind="letter" size={20} /><span>Harf Aç</span><b className="jk-count">{jokers.counts.letter}</b>
+            </button>
             <span className="muted cw-star-preview" aria-label="Şu anki yıldız">{'★'.repeat(starsFor(hints))}<i>{'★'.repeat(3 - starsFor(hints))}</i></span>
           </div>
           <div className="cw-kb" role="group" aria-label="Klavye">
