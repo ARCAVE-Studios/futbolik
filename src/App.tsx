@@ -59,6 +59,9 @@ export default function App() {
   const [gfActive, setGfActive] = useState(false);
   const [duelMode, setDuelMode] = useState<DuelMode>('teams');
   const [duelActive, setDuelActive] = useState(false);
+  /** Çevrimiçi maç sürüyor: çıkış hükmen yenilgi */
+  const [onlineLive, setOnlineLive] = useState(false);
+  const onDuelActive = useCallback((a: boolean, live?: boolean) => { setDuelActive(a); setOnlineLive(a && !!live); }, []);
   const [kpActive, setKpActive] = useState(false);
   const [daily, setDaily] = useState<DailyRecord[]>(loadDaily);
   const [lastDaily, setLastDaily] = useState<DailyRecord | null>(null);
@@ -150,7 +153,7 @@ export default function App() {
         {screen === 'start' && <StartScreen bank={bank} initial={settings} history={history} onStart={start} onClearHistory={() => { clearHistory(); setHistory([]); }}
           onDaily={() => setScreen('daily')} dailyDone={daily.some((r) => r.date === today)} onHL={() => setScreen('hl')} onGF={() => setScreen('gf')} onKP={() => setScreen('kp')} onDuel={(m) => { setDuelMode(m); setScreen('duel'); }}
           onOnline={supabaseEnabled ? () => { setOnlineIntent({ code: null, mode: 'yakin' }); setScreen('duel'); } : undefined} />}
-        {screen === 'duel' && <Duel key={duelMode + (onlineIntent?.mode || '')} mode={duelMode} roomMode={onlineIntent?.mode} defaultNames={settings.names} startOnline={!!onlineIntent} joinCode={onlineIntent?.code} onActiveChange={setDuelActive} onHome={() => setScreen('start')} />}
+        {screen === 'duel' && <Duel key={duelMode + (onlineIntent?.mode || '')} mode={duelMode} roomMode={onlineIntent?.mode} defaultNames={settings.names} startOnline={!!onlineIntent} joinCode={onlineIntent?.code} onActiveChange={onDuelActive} onHome={() => setScreen('start')} />}
         {screen === 'kp' && <CareerPath onActiveChange={setKpActive} />}
         {screen === 'gf' && <Mystery defaultName={settings.names[0]} onActiveChange={setGfActive} />}
         {screen === 'hl' && <HigherLower defaultName={settings.names[0]} onActiveChange={setHlActive} />}
@@ -175,7 +178,7 @@ export default function App() {
         Veriler bağlantısı verilen kaynaklardan elle derlenmiştir; canlı veri bağlantısı yoktur. Her cevabın geçerlilik tarihi sonuç ekranında yazar.
       </footer>
 
-      <ConfirmDialog open={quitOpen} title="Oyundan çıkılsın mı?" body={screen === 'hl' ? 'Oyun burada biter; ulaştığın seri kaydedilir.' : screen === 'gf' || screen === 'duel' || screen === 'kp' ? 'Bu oyun yarıda kalır; skor kaydedilmez.' : 'Bu oyunun skoru kaydedilmeyecek.'} confirmLabel="Oyundan çık" danger
+      <ConfirmDialog open={quitOpen} title="Oyundan çıkılsın mı?" body={screen === 'duel' && onlineLive ? 'Maçtan çıkarsan maçı hükmen kaybedersin; rakibin kazanır.' : screen === 'hl' ? 'Oyun burada biter; ulaştığın seri kaydedilir.' : screen === 'gf' || screen === 'duel' || screen === 'kp' ? 'Bu oyun yarıda kalır; skor kaydedilmez.' : 'Bu oyunun skoru kaydedilmeyecek.'} confirmLabel="Oyundan çık" danger
         onCancel={() => setQuitOpen(false)} onConfirm={() => { setQuitOpen(false); setGame(null); setHlActive(false); setGfActive(false); setDuelActive(false); setKpActive(false); setScreen('start'); }} />
       <AuthDialog />
     </div>

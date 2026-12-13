@@ -167,6 +167,27 @@ describe('Yakın Olan Kazanır online oturumu', () => {
     gt.drop();
     tick(RECONNECT_MS + 1000);
     expect(host.getNet().ended).toBe('opponent-left');
+    expect(host.getState()).toMatchObject({ phase: 'over', winner: 0, forfeit: 1 });
+  });
+
+  it('cevap ekranı birkaç saniye sonra kendiliğinden sonraki soruya geçer (buton gerekmez)', () => {
+    const { host, guest, ht, gt, tick } = setup();
+    ht.connect(); gt.connect();
+    host.send({ type: 'guess', seat: 0, value: 90 });
+    guest.send({ type: 'guess', seat: 1, value: 50 });
+    tick(200);
+    expect(guest.getState().phase).toBe('result');
+    expect(QUIZ_RESULT_MS).toBeLessThanOrEqual(6000);
+    tick(QUIZ_RESULT_MS + 400);
+    expect(guest.getState()).toMatchObject({ phase: 'guess', round: 2 });
+  });
+
+  it('oyundan çıkan hükmen kaybeder', () => {
+    const { host, guest, ht, gt, bus } = setup();
+    ht.connect(); gt.connect();
+    host.leave(); bus.flush();
+    expect(guest.getNet().ended).toBe('opponent-quit');
+    expect(guest.getState()).toMatchObject({ phase: 'over', winner: 1, forfeit: 0 });
   });
 
   it('soru bankası farklıysa maç başlamaz (sürüm uyuşmazlığı)', () => {
