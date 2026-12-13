@@ -8,9 +8,9 @@ import { supabaseEnabled } from '../lib/supabase';
 
 const ROUND_OPTIONS = [5, 10, 15];
 
-export function StartScreen({ bank, initial, history, onStart, onClearHistory, onDaily, dailyDone, onHL, onGF, onKP, onDuel, onOnline }: {
+export function StartScreen({ bank, initial, history, onStart, onClearHistory, onDaily, dailyDone, onHL, onGF, onKP, onCW, onDuel, onOnline }: {
   bank: Question[]; initial: GameSettings; history: GameRecord[];
-  onStart: (s: GameSettings) => void; onClearHistory: () => void; onDaily: () => void; dailyDone: boolean; onHL: () => void; onGF: () => void; onKP: () => void; onDuel: (m: DuelMode) => void;
+  onStart: (s: GameSettings) => void; onClearHistory: () => void; onDaily: () => void; dailyDone: boolean; onHL: () => void; onGF: () => void; onKP: () => void; onCW: () => void; onDuel: (m: DuelMode) => void;
   /** Oda kodlu online "Yakın Olan Kazanır" (yalnızca Supabase'li web derlemesinde) */
   onOnline?: () => void;
 }) {
@@ -67,6 +67,16 @@ export function StartScreen({ bank, initial, history, onStart, onClearHistory, o
             <span>Bu takımda oynamış, bu ülkeden bir futbolcu bul.</span>
           </button>
         </div>
+      </section>
+
+      <section className="panel gf-promo cw-promo">
+        <div className="cw-promo-art" aria-hidden="true"><span className="c">▸</span><span>G</span><span>O</span><span>L</span><span className="x" /><span>O</span><span className="x" /><span className="x" /><span className="c">▸</span><span>L</span><span>İ</span><span>G</span></div>
+        <div>
+          <p className="kicker">Yeni mod · Tek kişilik · Seviye seviye</p>
+          <h2>Futbol Çengel Bulmaca</h2>
+          <p className="muted">Gazetedeki çengel bulmaca, futbol diliyle: takımlar, futbolcular, hocalar, statlar ve terimler birbirine kenetlenir. Bulmacayı bitir, yıldız topla, seviye atla.</p>
+        </div>
+        <button type="button" className="btn primary" onClick={onCW} data-testid="promo-cw">Bulmaca çöz</button>
       </section>
 
       <section className="panel gf-promo kp-promo">

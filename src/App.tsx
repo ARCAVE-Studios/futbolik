@@ -19,12 +19,13 @@ import { Duel } from './components/Duel';
 import { takeOnlineIntent } from './components/OnlineDuel';
 import { supabaseEnabled } from './lib/supabase';
 import { CareerPath } from './components/CareerPath';
+import { Crossword } from './components/Crossword';
 import type { DuelMode } from './lib/duel/engine';
 import { DEFAULT_QUESTIONS } from './data/questions';
 import { loadDaily, saveDaily, type DailyRecord } from './data/dailyStore';
 import { dailyQuestions, istanbulDateKey } from './lib/daily';
 
-type Screen = 'start' | 'play' | 'end' | 'admin' | 'daily' | 'hl' | 'gf' | 'duel' | 'kp';
+type Screen = 'start' | 'play' | 'end' | 'admin' | 'daily' | 'hl' | 'gf' | 'duel' | 'kp' | 'cw';
 
 interface Game {
   settings: GameSettings; questions: Question[]; index: number; phase: Phase; pending: number | null; results: RoundResult[];
@@ -64,6 +65,7 @@ export default function App() {
   const [onlineLive, setOnlineLive] = useState(false);
   const onDuelActive = useCallback((a: boolean, live?: boolean) => { setDuelActive(a); setOnlineLive(a && !!live); }, []);
   const [kpActive, setKpActive] = useState(false);
+  const [cwActive, setCwActive] = useState(false);
   const [daily, setDaily] = useState<DailyRecord[]>(loadDaily);
   const [lastDaily, setLastDaily] = useState<DailyRecord | null>(null);
   const today = useIstanbulDay();
@@ -122,7 +124,7 @@ export default function App() {
 
   const scores = game ? totals(game.results) : [0, 0] as [number, number];
   const inGame = screen === 'play' && game;
-  const playing = !!inGame || (screen === 'hl' && hlActive) || (screen === 'gf' && gfActive) || (screen === 'duel' && duelActive) || (screen === 'kp' && kpActive);
+  const playing = !!inGame || (screen === 'hl' && hlActive) || (screen === 'gf' && gfActive) || (screen === 'duel' && duelActive) || (screen === 'kp' && kpActive) || (screen === 'cw' && cwActive);
   const navTo = (s: Screen) => { if (playing) { setQuitOpen(true); return; } setScreen(s); };
 
   return (
@@ -137,6 +139,7 @@ export default function App() {
           <SoundToggle />
           {playing ? <button className="btn ghost sm" onClick={() => setQuitOpen(true)}>Oyundan çık</button>
             : <>
+              <button className={`btn ghost sm hl-btn${screen === 'cw' ? ' on' : ''}`} onClick={() => setScreen('cw')} aria-label="Çengel Bulmaca" data-testid="nav-cw"><span className="long">Çengel Bulmaca</span><span className="short">Bulmaca</span></button>
               <button className={`btn ghost sm hl-btn${screen === 'kp' ? ' on' : ''}`} onClick={() => setScreen('kp')} aria-label="Kariyer Yolu" data-testid="nav-kp"><span className="long">Kariyer Yolu</span><span className="short">Kariyer</span></button>
               <button className={`btn ghost sm hl-btn${screen === 'gf' ? ' on' : ''}`} onClick={() => setScreen('gf')} aria-label="Gizemli Futbolcu" data-testid="nav-gf"><span className="long">Gizemli Futbolcu</span><span className="short">Gizemli</span></button>
               <button className={`btn ghost sm hl-btn${screen === 'hl' ? ' on' : ''}`} onClick={() => setScreen('hl')} aria-label="Hangisi Daha Fazla?"><span className="long">Hangisi Daha Fazla?</span><span className="short">Hangisi?</span></button>
@@ -152,10 +155,11 @@ export default function App() {
 
       <main className="screen" key={screen}>
         {screen === 'start' && <StartScreen bank={bank} initial={settings} history={history} onStart={start} onClearHistory={() => { clearHistory(); setHistory([]); }}
-          onDaily={() => setScreen('daily')} dailyDone={daily.some((r) => r.date === today)} onHL={() => setScreen('hl')} onGF={() => setScreen('gf')} onKP={() => setScreen('kp')} onDuel={(m) => { setDuelMode(m); setScreen('duel'); }}
+          onDaily={() => setScreen('daily')} dailyDone={daily.some((r) => r.date === today)} onHL={() => setScreen('hl')} onGF={() => setScreen('gf')} onKP={() => setScreen('kp')} onCW={() => setScreen('cw')} onDuel={(m) => { setDuelMode(m); setScreen('duel'); }}
           onOnline={supabaseEnabled ? () => { setOnlineIntent({ code: null, mode: 'yakin' }); setScreen('duel'); } : undefined} />}
         {screen === 'duel' && <Duel key={duelMode + (onlineIntent?.mode || '')} mode={duelMode} roomMode={onlineIntent?.mode} defaultNames={settings.names} startOnline={!!onlineIntent} joinCode={onlineIntent?.code} onActiveChange={onDuelActive} onHome={() => setScreen('start')} />}
         {screen === 'kp' && <CareerPath onActiveChange={setKpActive} />}
+        {screen === 'cw' && <Crossword onActiveChange={setCwActive} />}
         {screen === 'gf' && <Mystery defaultName={settings.names[0]} onActiveChange={setGfActive} />}
         {screen === 'hl' && <HigherLower defaultName={settings.names[0]} onActiveChange={setHlActive} />}
         {screen === 'daily' && <DailyScreen today={today} questions={todayQuestions} records={daily} initialNames={settings.names} onStart={startDaily} />}
@@ -179,8 +183,8 @@ export default function App() {
         Veriler bağlantısı verilen kaynaklardan elle derlenmiştir; canlı veri bağlantısı yoktur. Her cevabın geçerlilik tarihi sonuç ekranında yazar.
       </footer>
 
-      <ConfirmDialog open={quitOpen} title="Oyundan çıkılsın mı?" body={screen === 'duel' && onlineLive ? 'Maçtan çıkarsan maçı hükmen kaybedersin; rakibin kazanır.' : screen === 'hl' ? 'Oyun burada biter; ulaştığın seri kaydedilir.' : screen === 'gf' || screen === 'duel' || screen === 'kp' ? 'Bu oyun yarıda kalır; skor kaydedilmez.' : 'Bu oyunun skoru kaydedilmeyecek.'} confirmLabel="Oyundan çık" danger
-        onCancel={() => setQuitOpen(false)} onConfirm={() => { setQuitOpen(false); setGame(null); setHlActive(false); setGfActive(false); setDuelActive(false); setKpActive(false); setScreen('start'); }} />
+      <ConfirmDialog open={quitOpen} title="Oyundan çıkılsın mı?" body={screen === 'cw' ? 'İlerlemen kaydedildi; bu bulmacaya kaldığın yerden devam edebilirsin.' : screen === 'duel' && onlineLive ? 'Maçtan çıkarsan maçı hükmen kaybedersin; rakibin kazanır.' : screen === 'hl' ? 'Oyun burada biter; ulaştığın seri kaydedilir.' : screen === 'gf' || screen === 'duel' || screen === 'kp' ? 'Bu oyun yarıda kalır; skor kaydedilmez.' : 'Bu oyunun skoru kaydedilmeyecek.'} confirmLabel="Oyundan çık" danger
+        onCancel={() => setQuitOpen(false)} onConfirm={() => { setQuitOpen(false); setGame(null); setHlActive(false); setGfActive(false); setDuelActive(false); setKpActive(false); setCwActive(false); setScreen('start'); }} />
       <AuthDialog />
       {/* Oyun sürerken karşılama penceresi araya girmesin; oyun bitince açılır */}
       <ProfileSetup hidden={playing} />
