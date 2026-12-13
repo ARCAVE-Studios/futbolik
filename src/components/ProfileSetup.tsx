@@ -4,7 +4,9 @@
  */
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
-import { AVATARS, FAVORITE_GROUPS, favoriteTeamName } from '../data/profileOptions';
+import { AVATARS, FAVORITE_GROUPS, SHOP_AVATARS, favoriteTeamName } from '../data/profileOptions';
+import { useEconomy } from '../contexts/EconomyContext';
+import { itemId } from '../data/shop';
 import { Avatar } from './Avatar';
 
 export function ProfileSetup({ hidden = false }: { hidden?: boolean }) {
@@ -15,6 +17,9 @@ export function ProfileSetup({ hidden = false }: { hidden?: boolean }) {
 
 function ProfileSetupBody({ mode }: { mode: 'welcome' | 'edit' }) {
   const { user, profile, saveProfile, closeProfile } = useAuth();
+  const { owned } = useEconomy();
+  // Mağazadan alınan avatarlar listenin başında
+  const choices = useMemo(() => [...SHOP_AVATARS.filter((a) => owned.has(itemId('avatar', a.id)) || a.id === profile?.avatar), ...AVATARS], [owned, profile?.avatar]);
   // İlk kez açılışta rastgele bir avatar önerilir; kullanıcı değiştirebilir.
   const initialAvatar = useMemo(() => profile?.avatar ?? AVATARS[Math.floor(Math.random() * AVATARS.length)].id, [profile?.avatar]);
   const [avatar, setAvatar] = useState<string>(initialAvatar);
@@ -58,8 +63,8 @@ function ProfileSetupBody({ mode }: { mode: 'welcome' | 'edit' }) {
               <div><b>{name}</b><span className="muted small">{mode === 'welcome' ? 'Önce bir avatar seç. ' : ''}Avatarın liderlik tablolarında ve çevrimiçi maçlarda adının yanında görünür.</span></div>
             </div>
             <div className="prof-avatars" role="radiogroup" aria-label="Avatar">
-              {AVATARS.map((a) => (
-                <button key={a.id} type="button" role="radio" aria-checked={avatar === a.id} className={`prof-av${avatar === a.id ? ' on' : ''}`}
+              {choices.map((a) => (
+                <button key={a.id} type="button" role="radio" aria-checked={avatar === a.id} className={`prof-av${avatar === a.id ? ' on' : ''}${a.tier && a.tier !== 'free' ? ' prem ' + a.tier : ''}`}
                   onClick={() => setAvatar(a.id)} title={a.label} data-testid={`avatar-${a.id}`}>
                   <Avatar id={a.id} size={48} />
                   <span>{a.label}</span>

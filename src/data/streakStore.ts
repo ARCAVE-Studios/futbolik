@@ -4,6 +4,7 @@
  */
 import type { StatSource } from './compare';
 import { addDays, istanbulDateKey } from '../lib/daily';
+import type { Look } from './shop';
 
 const KEY = 'fsg.streak.v1';
 
@@ -57,6 +58,8 @@ export interface PlayerProfile {
   /** Çevrimiçi tablo: profildeki hazır avatar ve tutulan takım (yerel tabloda yok). */
   avatar?: string | null;
   team?: string | null;
+  /** Çevrimiçi tablo: takılı çerçeve / rozet / isim efekti */
+  look?: Look;
 }
 
 export interface StreakStore {
@@ -159,17 +162,17 @@ export function periodStat(p: Pick<PlayerProfile, 'best' | 'bestAt' | 'games' | 
   return out;
 }
 
-export interface BoardRow { key: string; name: string; streak: number; games: number; at: string; rank: number; avatar?: string | null; team?: string | null }
+export interface BoardRow { key: string; name: string; streak: number; games: number; at: string; rank: number; avatar?: string | null; team?: string | null; look?: Look }
 
 /**
  * Sıralama: en yüksek seri önce. Eşit seriler AYNI sırayı alır (1, 1, 3 …).
  * Eşitlikte, gösterim sırası için rekoru daha önce yapan üstte listelenir.
  */
-export function buildBoard(players: Pick<PlayerProfile, 'key' | 'name' | 'best' | 'bestAt' | 'games' | 'totalCorrect' | 'days' | 'ranks' | 'avatar' | 'team'>[], filter: BoardFilter, today: string = istanbulDateKey()): BoardRow[] {
+export function buildBoard(players: Pick<PlayerProfile, 'key' | 'name' | 'best' | 'bestAt' | 'games' | 'totalCorrect' | 'days' | 'ranks' | 'avatar' | 'team' | 'look'>[], filter: BoardFilter, today: string = istanbulDateKey()): BoardRow[] {
   const rows: (Omit<BoardRow, 'rank'> & { srv?: number })[] = [];
   for (const p of players) {
     const st = periodStat(p, filter, today);
-    if (st) rows.push({ key: p.key, name: p.name, streak: st.streak, games: st.games, at: st.at, srv: p.ranks?.[filter], avatar: p.avatar, team: p.team });
+    if (st) rows.push({ key: p.key, name: p.name, streak: st.streak, games: st.games, at: st.at, srv: p.ranks?.[filter], avatar: p.avatar, team: p.team, look: p.look });
   }
   rows.sort((a, b) => b.streak - a.streak || a.at.localeCompare(b.at) || a.name.localeCompare(b.name, 'tr'));
   return rows.map(({ srv, ...r }) => ({ ...r, rank: srv ?? 1 + rows.filter((x) => x.streak > r.streak).length }));

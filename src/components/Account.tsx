@@ -2,12 +2,15 @@ import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { favoriteTeamName } from '../data/profileOptions';
 import { Avatar, initials } from './Avatar';
+import { useEconomy } from '../contexts/EconomyContext';
+import { Badge, Framed, FxName } from './Cosmetics';
 
 const MENU_W = 240;
 
 /** Üst çubuktaki hesap düğmesi: girişte kullanıcının resmi + adı ve çıkış menüsü, değilse “Giriş yap”. */
 export function AccountButton() {
   const { enabled, ready, user, signIn, signOut, error, profile, profileError, openProfile } = useAuth();
+  const { look } = useEconomy();
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -46,18 +49,18 @@ export function AccountButton() {
           setOpen(!open);
         }}>
         {profile?.avatar
-          ? <Avatar id={profile.avatar} name={user.name} size={24} className="acct-av" />
+          ? <Framed frame={look.frame} className="acct-fr"><Avatar id={profile.avatar} name={user.name} size={24} className="acct-av" /></Framed>
           : user.avatarUrl && imgOk
           ? <img className="acct-av" src={user.avatarUrl} alt="" width={24} height={24} referrerPolicy="no-referrer" onError={() => setImgOk(false)} />
           : <span className="acct-av acct-ini" aria-hidden="true">{initials(user.name)}</span>}
-        <span className="acct-name">{first}</span>
+        <span className="acct-name"><FxName fx={look.fx}>{first}</FxName></span>
       </button>
       {open && (
         <div className="acct-menu" role="menu" style={pos ? { top: pos.top, left: pos.left, width: MENU_W } : undefined}>
-          <p className="acct-full">{user.name}</p>
+          <p className="acct-full"><FxName fx={look.fx}>{user.name}</FxName><Badge id={look.badge} size={15} /></p>
           {profile && (
             <div className="acct-prof">
-              <Avatar id={profile.avatar} name={user.name} size={36} />
+              <Framed frame={look.frame}><Avatar id={profile.avatar} name={user.name} size={36} /></Framed>
               <span className="small">{favoriteTeamName(profile.team) ? <>Tuttuğun takım: <b>{favoriteTeamName(profile.team)}</b></> : <span className="muted">Takım seçilmedi</span>}</span>
             </div>
           )}

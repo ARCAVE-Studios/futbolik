@@ -3,6 +3,7 @@
  * GÖRSEL KURALI: futbolcu fotoğrafı, avatar, silüet, arma veya forma görseli YOKTUR; yalnızca metin ve ızgara.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEconomy } from '../contexts/EconomyContext';
 import { confettiBurst, confettiParty, pulseClass, sfx } from '../lib/fx';
 import {
   TIERS, TIER_START, generateLevel, isSolved, isWordFilled, isWordSolved, levelSpec, normalizeKey, starsFor,
@@ -127,6 +128,7 @@ function MiniGridArt() {
 interface Sel { cell: number; dir: WordDir }
 
 function Level({ level, onStore, onMap, onNext }: { level: number; onStore: (s: CwStore) => void; onMap: () => void; onNext: () => void }) {
+  const { award } = useEconomy();
   const puzzle = useMemo<CwPuzzle>(() => generateLevel(level), [level]);
   const spec = levelSpec(level);
   const saved = useMemo(() => { const c = loadCw().cur; return c && c.level === level && c.sig === puzzle.sig ? c : null; }, [level, puzzle.sig]);
@@ -178,6 +180,8 @@ function Level({ level, onStore, onMap, onNext }: { level: number; onStore: (s: 
     const stars = starsFor(nextHints);
     const r = recordLevel(level, { stars, hints: nextHints, ms, at: new Date().toISOString() });
     onStore(r.store);
+    // Bölüm ilk kez bitince galibiyet ödülü (aynı bölümü tekrar çözmek ödül vermez)
+    if (r.first) award('win');
     setWin({ level, stars, hints: nextHints, ms, first: r.first, improved: r.improved });
     setTimeout(() => { sfx.fanfare(); confettiParty(); }, 350);
   };

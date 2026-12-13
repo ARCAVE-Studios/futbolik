@@ -60,8 +60,8 @@ function setup(opts: { store?: ReturnType<typeof memStore>; guestVer?: string } 
   const store = opts.store || memStore();
   const ht = new MemTransport(bus, 'host-id');
   const gt = new MemTransport(bus, 'guest-id');
-  const host = new OnlineDuelSession({ role: 'host', code: 'ABCDE', mode: 'teams', selfName: 'Ali', selfAvatar: 'kupa', selfTeam: 'Q495299', transport: ht, world: fake, version: 'v1', clock: () => clock.h, autoTick: false, storage: store });
-  const guest = new OnlineDuelSession({ role: 'guest', code: 'ABCDE', mode: 'teams', selfName: 'Ece', selfAvatar: '../evil', selfTeam: 'Q1', transport: gt, world: fake, version: opts.guestVer || 'v1', clock: () => clock.h - SKEW, autoTick: false, storage: null });
+  const host = new OnlineDuelSession({ role: 'host', code: 'ABCDE', mode: 'teams', selfName: 'Ali', selfAvatar: 'kupa', selfTeam: 'Q495299', selfLook: { frame: 'altin', badge: 'kral', fx: 'gokkusagi' }, transport: ht, world: fake, version: 'v1', clock: () => clock.h, autoTick: false, storage: store });
+  const guest = new OnlineDuelSession({ role: 'guest', code: 'ABCDE', mode: 'teams', selfName: 'Ece', selfAvatar: '../evil', selfTeam: 'Q1', selfLook: { frame: 'evil', badge: null, fx: '<b>' } as never, transport: gt, world: fake, version: opts.guestVer || 'v1', clock: () => clock.h - SKEW, autoTick: false, storage: null });
   const tick = (ms: number) => {
     for (let t = 0; t < ms; t += 200) { clock.h += Math.min(200, ms - t); host.tick(); guest.tick(); bus.flush(); }
   };
@@ -90,9 +90,9 @@ describe('çevrimiçi düello oturumu', () => {
     expect(host.hasState()).toBe(true);
     expect(guest.hasState()).toBe(true);
     expect(host.getState().names).toEqual(['Ali', 'Ece']);
-    expect(guest.getNet().opponent).toEqual({ name: 'Ali', present: true, avatar: 'kupa', team: 'Q495299' });
-    // Bilinmeyen avatar/takım kimlikleri yok sayılır
-    expect(host.getNet().opponent).toEqual({ name: 'Ece', present: true, avatar: null, team: null });
+    expect(guest.getNet().opponent).toEqual({ name: 'Ali', present: true, avatar: 'kupa', team: 'Q495299', look: { frame: 'altin', badge: 'kral', fx: 'gokkusagi' } });
+    // Bilinmeyen avatar/takım/görünüm kimlikleri yok sayılır
+    expect(host.getNet().opponent).toEqual({ name: 'Ece', present: true, avatar: null, team: null, look: { frame: null, badge: null, fx: null } });
     expect(host.seats).toEqual([0]);
     expect(guest.seats).toEqual([1]);
     tick(1200); // ping/pong ile saat farkı ölçülür

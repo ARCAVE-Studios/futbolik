@@ -10,6 +10,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
+import { useEconomy } from '../contexts/EconomyContext';
 import { sfx } from '../lib/fx';
 import { MODE_TITLE, TARGET_SCORE } from '../lib/duel/engine';
 import { OnlineDuelSession, normalizeRoomCode, PROTOCOL, RECONNECT_MS, ROOM_CODE_LEN, ROOM_MODES, type NetState, type RoomMode } from '../lib/duel/online';
@@ -83,6 +84,7 @@ export function OnlineDuel({ mode, joinCode, onActiveChange, onHome, onLocal }: 
   mode: RoomMode; joinCode: string | null; onActiveChange: (a: boolean, live?: boolean) => void; onHome: () => void; onLocal: (m: RoomMode) => void;
 }) {
   const auth = useAuth();
+  const economy = useEconomy();
   const [phase, setPhase] = useState<Phase>({ k: 'menu' });
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -116,7 +118,7 @@ export function OnlineDuel({ mode, joinCode, onActiveChange, onHome, onLocal }: 
       await new Promise((r) => setTimeout(r, 30));
       const info = 'create' in how ? await createRoom(how.create) : 'matched' in how ? how.matched : await joinRoom(how.join);
       const transport = await openTransport(info.code, auth.user.id);
-      const base = { role: info.role, code: info.code, selfName: auth.user.name, selfAvatar: auth.profile?.avatar ?? null, selfTeam: auth.profile?.team ?? null, transport };
+      const base = { role: info.role, code: info.code, selfName: auth.user.name, selfAvatar: auth.profile?.avatar ?? null, selfTeam: auth.profile?.team ?? null, selfLook: economy.look, transport };
       // Rastgele eşleşmede soru sayısını kimse seçmez: varsayılan kullanılır
       const session: RoomSession = info.mode === 'yakin'
         ? new OnlineQuizSession({ ...base, questions: DEFAULT_QUESTIONS, rounds: info.matched ? QUIZ_DEFAULT_ROUNDS : rounds, version: QUIZ_VERSION })
@@ -129,7 +131,7 @@ export function OnlineDuel({ mode, joinCode, onActiveChange, onHome, onLocal }: 
       setPhase({ k: 'menu' });
       if ('join' in how) setRoomInUrl(null);
     }
-  }, [auth.user, auth.profile, rounds]);
+  }, [auth.user, auth.profile, economy.look, rounds]);
 
   // E-posta ile giriş sayfadan ayrılmadan biter: Google dönüşü için bekletilen isteği temizle
   useEffect(() => { if (auth.user) { try { sessionStorage.removeItem(PENDING_KEY); } catch { /* yoksay */ } } }, [auth.user]);

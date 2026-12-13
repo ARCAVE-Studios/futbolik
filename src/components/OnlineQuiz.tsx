@@ -16,6 +16,7 @@ import { Digit } from './common';
 import { Countdown, useNow } from './Duel';
 import { GuessInput } from './GuessInput';
 import { SeatName, useSeatProfiles } from './Avatar';
+import { useEconomy } from '../contexts/EconomyContext';
 import { QuestionCard, Reveal } from './PlayScreen';
 import { FreezeButton } from './Jokers';
 
@@ -131,7 +132,9 @@ function QuizOver({ s, net, session, onReplay, onHome }: { s: QuizState; net: Ne
   const me = net.seat;
   const opp = other(me);
   const lost = s.winner !== null && s.winner !== me;
+  const { award } = useEconomy();
   useEffect(() => {
+    award(s.winner === null ? 'online-draw' : s.winner === me ? 'online-win' : 'online-lose');
     if (lost) { sfx.wrong(); return; }
     sfx.win();
     if (s.winner !== null) { const t = setTimeout(confettiParty, 250); return () => clearTimeout(t); }
