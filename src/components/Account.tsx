@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
+import { favoriteTeamName } from '../data/profileOptions';
+import { Avatar, initials } from './Avatar';
 
 const MENU_W = 240;
-const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toLocaleUpperCase('tr')).join('') || '?';
 
 /** Üst çubuktaki hesap düğmesi: girişte kullanıcının resmi + adı ve çıkış menüsü, değilse “Giriş yap”. */
 export function AccountButton() {
-  const { enabled, ready, user, signIn, signOut, error } = useAuth();
+  const { enabled, ready, user, signIn, signOut, error, profile, openProfile } = useAuth();
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -44,7 +45,9 @@ export function AccountButton() {
           setPos({ top: r.bottom + 6, left: Math.max(8, Math.min(r.right - MENU_W, window.innerWidth - MENU_W - 8)) });
           setOpen(!open);
         }}>
-        {user.avatarUrl && imgOk
+        {profile?.avatar
+          ? <Avatar id={profile.avatar} name={user.name} size={24} className="acct-av" />
+          : user.avatarUrl && imgOk
           ? <img className="acct-av" src={user.avatarUrl} alt="" width={24} height={24} referrerPolicy="no-referrer" onError={() => setImgOk(false)} />
           : <span className="acct-av acct-ini" aria-hidden="true">{initials(user.name)}</span>}
         <span className="acct-name">{first}</span>
@@ -52,7 +55,14 @@ export function AccountButton() {
       {open && (
         <div className="acct-menu" role="menu" style={pos ? { top: pos.top, left: pos.left, width: MENU_W } : undefined}>
           <p className="acct-full">{user.name}</p>
+          {profile && (
+            <div className="acct-prof">
+              <Avatar id={profile.avatar} name={user.name} size={36} />
+              <span className="small">{favoriteTeamName(profile.team) ? <>Tuttuğun takım: <b>{favoriteTeamName(profile.team)}</b></> : <span className="muted">Takım seçilmedi</span>}</span>
+            </div>
+          )}
           <p className="muted small">Skorların çevrimiçi liderlik tablolarına bu adla yazılır.</p>
+          {profile && <button type="button" role="menuitem" className="btn ghost sm" onClick={() => { setOpen(false); openProfile(); }} data-testid="edit-profile">Avatar ve takımı değiştir</button>}
           <button type="button" role="menuitem" className="btn ghost sm" onClick={async () => { setOpen(false); await signOut(); }} data-testid="sign-out">Çıkış yap</button>
         </div>
       )}

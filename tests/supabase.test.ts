@@ -49,3 +49,35 @@ describe('Supabase liderlik tablosu', () => {
     expect(toAuthUser(null)).toBeNull();
   });
 });
+
+describe('profil seçimleri (avatar + takım)', async () => {
+  const { parseProfileChoices } = await import('../src/contexts/AuthContext');
+  const { AVATARS, FAVORITE_GROUPS, FAVORITE_TEAM_COUNT, favoriteTeamName } = await import('../src/data/profileOptions');
+
+  it('avatar kimlikleri benzersiz ve sunucu kuralına uygun; takımlar lig listesinden çözülür', () => {
+    expect(new Set(AVATARS.map((a) => a.id)).size).toBe(AVATARS.length);
+    for (const a of AVATARS) expect(a.id).toMatch(/^[a-z0-9-]{1,24}$/);
+    const ids = FAVORITE_GROUPS.flatMap((g) => g.teams.map((t) => t.id));
+    expect(ids.length).toBe(FAVORITE_TEAM_COUNT);
+    expect(ids.length).toBe(34);
+    for (const id of ids) expect(id).toMatch(/^Q[0-9]{1,12}$/);
+    expect(favoriteTeamName('Q495299')).toBe('Galatasaray');
+    expect(favoriteTeamName('Q11938')).toBe('PSV');
+    expect(favoriteTeamName('Q19580')).toBeNull(); // listede olmayan takım
+  });
+
+  it('profil satırını doğrular', () => {
+    expect(parseProfileChoices({ avatar_id: 'top', favorite_team: 'Q8682', onboarded_at: '2026-12-13T10:00:00Z' })).toEqual({ avatar: 'top', team: 'Q8682', onboarded: true });
+    expect(parseProfileChoices({ avatar_id: 'yok', favorite_team: 'Q1', onboarded_at: null })).toEqual({ avatar: null, team: null, onboarded: false });
+    expect(parseProfileChoices(null)).toBeNull();
+  });
+
+  it('tablo satırları avatar ve takımı taşır', () => {
+    const [p] = parseHLRows([{ user_id: 'u1', display_name: 'A', best: 3, games: 1, avatar_id: 'alev', favorite_team: 'Q172567', rank_all: 1 }]);
+    expect(p).toMatchObject({ avatar: 'alev', team: 'Q172567' });
+    expect(buildBoard([p], 'all', today)[0]).toMatchObject({ avatar: 'alev', team: 'Q172567' });
+    const [m] = parseMysteryRows([{ user_id: 'u2', display_name: 'B', best: 9, games: 1, avatar_id: 'x', favorite_team: 'Q7156' }]);
+    expect(m).toMatchObject({ avatar: null, team: 'Q7156' });
+    expect(buildMysteryBoard([m], 'all', today)[0]).toMatchObject({ avatar: null, team: 'Q7156' });
+  });
+});

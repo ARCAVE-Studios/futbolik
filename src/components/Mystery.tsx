@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { confettiBurst, confettiParty, pulseClass, sfx } from '../lib/fx';
 import { Counter } from './common';
+import { PlayerCell } from './Avatar';
 import { MYSTERY_AS_OF, MYSTERY_PLAYERS, CLUE_KIND_LABEL, type MysteryPlayer } from '../data/mystery';
 import { getPool, POOL_INFO } from '../data/players/pool';
 import { judgeGuess, suggestionMeta } from '../lib/mysteryGuess';
@@ -556,7 +557,7 @@ function MysteryBoard({ store, online, currentKey }: { store: MysteryStore; onli
               {rows.map((x) => (
                 <tr key={x.key} className={`${x.rank <= 3 ? `top top${x.rank}` : ''}${x.key === meKey ? ' me' : ''}`}>
                   <td className="num"><span className="sk-rank">{x.rank}</span></td>
-                  <td className="sk-pname">{x.name}{x.key === meKey && <small className="sk-you">SEN</small>}</td>
+                  <td className="sk-pname"><PlayerCell name={x.name} avatar={x.avatar} team={x.team} online={isOnline} me={x.key === meKey} /></td>
                   <td className="num"><b className="sk-lbstreak">{x.score}</b><small className="muted">/{MAX_SCORE}</small></td>
                   <td className="num">{x.games}</td>
                   <td className="nowrap">{fmtDate(x.at)}</td>

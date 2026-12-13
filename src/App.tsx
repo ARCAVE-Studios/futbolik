@@ -10,6 +10,7 @@ import { Admin } from './components/Admin';
 import { Scoreboard, ConfirmDialog, SoundToggle } from './components/common';
 import { AccountButton } from './components/Account';
 import { AuthDialog } from './components/AuthDialog';
+import { ProfileSetup } from './components/ProfileSetup';
 import { installTapSounds, sfx } from './lib/fx';
 import { DailyScreen, ShareCard } from './components/Daily';
 import { HigherLower } from './components/HigherLower';
@@ -181,6 +182,8 @@ export default function App() {
       <ConfirmDialog open={quitOpen} title="Oyundan çıkılsın mı?" body={screen === 'duel' && onlineLive ? 'Maçtan çıkarsan maçı hükmen kaybedersin; rakibin kazanır.' : screen === 'hl' ? 'Oyun burada biter; ulaştığın seri kaydedilir.' : screen === 'gf' || screen === 'duel' || screen === 'kp' ? 'Bu oyun yarıda kalır; skor kaydedilmez.' : 'Bu oyunun skoru kaydedilmeyecek.'} confirmLabel="Oyundan çık" danger
         onCancel={() => setQuitOpen(false)} onConfirm={() => { setQuitOpen(false); setGame(null); setHlActive(false); setGfActive(false); setDuelActive(false); setKpActive(false); setScreen('start'); }} />
       <AuthDialog />
+      {/* Oyun sürerken karşılama penceresi araya girmesin; oyun bitince açılır */}
+      <ProfileSetup hidden={playing} />
     </div>
   );
 }

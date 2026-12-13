@@ -19,6 +19,7 @@ import { LocalDuelSession, type DuelSession } from '../lib/duel/local';
 import type { NetState, RoomMode } from '../lib/duel/online';
 import { supabaseEnabled } from '../lib/supabase';
 import { OnlineDuel } from './OnlineDuel';
+import { SeatName, useSeatProfiles } from './Avatar';
 
 const NAMES_KEY = 'fsg.duel.v1';
 const loadNames = (fallback: [string, string]): [string, string] => {
@@ -149,7 +150,7 @@ export function DuelPlay({ session, onReplay, onHome, banner }: { session: DuelS
   return (
     <div className={`duel duel-play phase-${s.phase}`} data-testid="duel-play" data-phase={s.phase}>
       {banner}
-      <DuelBoard s={s} me={session.seats.length === 1 ? session.seats[0] : null} />
+      <DuelBoard s={s} me={session.seats.length === 1 ? session.seats[0] : null} net={net} />
       {s.phase === 'pick' && <PickStage s={s} now={now} session={session} />}
       {s.phase === 'guess' && <GuessStage s={s} now={now} session={session} />}
       {s.phase === 'result' && <ResultStage s={s} now={now} session={session} net={net} />}
@@ -157,16 +158,17 @@ export function DuelPlay({ session, onReplay, onHome, banner }: { session: DuelS
   );
 }
 
-function DuelBoard({ s, me }: { s: DuelState; me: Seat | null }) {
+function DuelBoard({ s, me, net }: { s: DuelState; me: Seat | null; net: NetState | null }) {
   const you = (seat: Seat) => (me === seat ? <span className="duel-you">sen</span> : null);
+  const sp = useSeatProfiles(net);
   return (
     <div className="scoreboard duel-board" aria-label="Skor tabelası">
-      <div className="sb-team sb-left"><span className="sb-name">{s.names[0]}</span>{you(0)}</div>
+      <div className="sb-team sb-left"><SeatName name={s.names[0]} p={sp?.[0]} side="left" />{you(0)}</div>
       <div className="sb-center">
         <div className="sb-digits" data-testid="duel-score"><Digit v={s.scores[0]} /><span className="sb-sep">-</span><Digit v={s.scores[1]} /></div>
         <div className="sb-round">Raunt {s.round} · İlk {TARGET_SCORE} puan kazanır</div>
       </div>
-      <div className="sb-team sb-right">{you(1)}<span className="sb-name">{s.names[1]}</span></div>
+      <div className="sb-team sb-right">{you(1)}<SeatName name={s.names[1]} p={sp?.[1]} side="right" /></div>
     </div>
   );
 }

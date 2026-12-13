@@ -965,3 +965,36 @@ table.sk-lb{width:100%;border-collapse:separate;border-spacing:0 6px;font-varian
 .auth-note{text-align:center}
 .auth-ok{padding:10px 12px;border-radius:10px;background:#e6f8f1;border:1px solid #b5ead6;color:var(--green-ink);font-size:14px}
 .auth-modal .err{margin:0 0 10px}
+
+/* Profil: hazır avatarlar + tutulan takım */
+.av{display:inline-block;flex:0 0 auto;border-radius:50%;vertical-align:middle}
+.av-ini{display:inline-grid;place-items:center;background:var(--p1);color:#fff;font-weight:700;line-height:1}
+svg.acct-av{background:none}
+.acct-prof{display:flex;align-items:center;gap:10px}
+.pc{display:inline-flex;align-items:center;gap:10px;min-width:0}
+.pc-text{display:grid;min-width:0}
+.pc-name{overflow-wrap:anywhere}
+.pc-team{font-size:12px;font-weight:600;color:var(--muted)}
+.sb-who{display:inline-flex;align-items:center;gap:8px;max-width:100%;min-width:0;vertical-align:middle}
+.sb-who-right{flex-direction:row-reverse}
+.sb-who-text{display:grid;min-width:0}
+.sb-team-fav{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:11.5px;font-weight:600;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prof-modal{gap:14px}
+.prof-steps{display:flex;gap:6px}
+.prof-steps span{height:5px;flex:1;border-radius:99px;background:#e3ebf2}
+.prof-steps span.on,.prof-steps span.done{background:var(--green)}
+.prof-preview{display:flex;align-items:center;gap:14px;padding:12px;border-radius:14px;background:#f3f8fc;border:1px solid #dbe7f0}
+.prof-preview>div{display:grid;gap:3px}
+.prof-avatars{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.prof-av{display:grid;justify-items:center;gap:4px;padding:8px 4px;border-radius:14px;border:2px solid transparent;background:#f3f8fc;cursor:pointer;font-size:12px;font-weight:600;color:var(--muted);transition:transform .12s ease,border-color .12s ease}
+.prof-av:hover{transform:translateY(-1px)}
+.prof-av.on{border-color:var(--green);background:#e6f8f1;color:var(--ink)}
+.prof-teams{display:grid;gap:10px;max-height:min(52vh,420px);overflow:auto;padding-right:2px}
+.prof-none{justify-self:start}
+.prof-group{display:grid;gap:6px}
+.prof-league{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
+.prof-chips{display:flex;flex-wrap:wrap;gap:6px}
+.prof-chips .chip{min-height:36px;padding:6px 12px}
+.prof-actions{display:flex;justify-content:space-between;gap:8px}
+.prof-actions .btn.primary{flex:1}
+@media (max-width:420px){.prof-avatars{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.prof-av span{font-size:11px}}
