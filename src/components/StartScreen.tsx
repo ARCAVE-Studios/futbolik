@@ -53,7 +53,7 @@ export function StartScreen({ bank, initial, history, onStart, onClearHistory, o
         <div className="duel-promo-head">
           <p className="kicker">Yeni · 2 kişilik düello · İlk 3 puan kazanır</p>
           <h2>Ortak futbolcuyu ilk sen bul</h2>
-          <p className="muted">Sırayla seçim yapın, 30 saniyede doğru futbolcuyu ilk yazan puanı alsın. {supabaseEnabled ? 'Aynı cihazda ya da oda koduyla arkadaşınla online oynayın.' : 'İki oyuncu aynı cihazda oynar.'}</p>
+          <p className="muted">Sırayla seçim yapın, 30 saniyede doğru futbolcuyu ilk yazan puanı alsın. {supabaseEnabled ? 'Aynı cihazda oynayın, online rakip bulun ya da oda koduyla arkadaşınla oynayın.' : 'İki oyuncu aynı cihazda oynar.'}</p>
         </div>
         <div className="duel-promo-modes">
           <button type="button" className="duel-mode-card" onClick={() => onDuel('teams')} data-testid="promo-duel-teams">
@@ -111,10 +111,10 @@ export function StartScreen({ bank, initial, history, onStart, onClearHistory, o
       {onOnline && (
         <section className="duel-online-cta quiz-online-cta" aria-label="Yakın Olan Kazanır online">
             <div>
-              <b>Yakın Olan Kazanır · Arkadaşınla online oyna</b>
-              <span>Bir oda kur, 5 haneli kodu arkadaşına gönder. İkiniz aynı soruları kendi telefonunuzda aynı anda cevaplarsınız; cevap ve iki tahmin birlikte açıklanır. İkiniz de giriş yapmış olmalısınız.</span>
+              <b>Yakın Olan Kazanır · Online oyna</b>
+              <span>Rastgele bir rakiple eşleş ya da oda kurup 5 haneli kodu arkadaşına gönder. İkiniz aynı soruları kendi telefonunuzda aynı anda cevaplarsınız; cevap ve iki tahmin birlikte açıklanır. İkiniz de giriş yapmış olmalısınız.</span>
             </div>
-            <button type="button" className="btn primary" onClick={onOnline} data-testid="quiz-online">Online oda</button>
+            <button type="button" className="btn primary" onClick={onOnline} data-testid="quiz-online">Online oyna</button>
         </section>
       )}
       {onOnline && <h2 className="duel-sub">Aynı cihazda iki kişi</h2>}

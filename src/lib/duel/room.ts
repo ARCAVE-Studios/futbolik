@@ -15,6 +15,8 @@ export interface RoomInfo {
   role: Role;
   hostName: string;
   guestName: string | null;
+  /** "Rakip bul" ile otomatik eşleşilen oda (kod paylaşılmaz) */
+  matched?: boolean;
 }
 
 export type RoomErrorReason = 'auth' | 'not_found' | 'full' | 'rate' | 'network' | 'unavailable' | 'setup';
@@ -76,6 +78,22 @@ export async function createRoom(mode: RoomMode): Promise<RoomInfo> {
 
 export async function joinRoom(code: string): Promise<RoomInfo> {
   return parseRoom(await rpc('join_duel_room', { p_code: code }));
+}
+
+/**
+ * "Rakip bul": kuyruğa girer / kuyruktaki kaydı tazeler (supabase/migrations/004_matchmaking.sql, find_match).
+ * Rakip bulunduysa oda bilgisini, yoksa null döner. Bekleyen oyuncu bunu MATCH_POLL_MS aralıkla çağırır;
+ * her çağrı aynı zamanda "hâlâ buradayım" sinyalidir (15 sn sinyal vermeyen kuyruktan düşer).
+ */
+export async function findMatch(mode: RoomMode, version: string): Promise<RoomInfo | null> {
+  const r = (await rpc('find_match', { p_mode: mode, p_ver: version })) as { status?: string; room?: unknown } | null;
+  if (r?.status !== 'matched') return null;
+  return { ...parseRoom(r.room), matched: true };
+}
+
+/** Aramadan vazgeç (o anda eşleşmiş ama oda alınmamışsa oda kapanır, rakip aramaya devam eder) */
+export async function cancelMatch(): Promise<void> {
+  try { await rpc('cancel_match', {}); } catch { /* önemsiz: 15 sn sinyal gelmeyince kuyruktan düşülür */ }
 }
 
 export async function leaveRoom(code: string): Promise<void> {
