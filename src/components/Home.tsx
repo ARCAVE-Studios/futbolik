@@ -63,11 +63,11 @@ function useCountdown(): number {
   return ms;
 }
 
-function ModeCard({ id, title, onOpen, wide }: { id: ModeId; title: string; onOpen: (id: ModeId) => void; wide?: boolean }) {
+function ModeCard({ id, title, onOpen, wide, star }: { id: ModeId; title: string; onOpen: (id: ModeId) => void; wide?: boolean; star?: string }) {
   return (
-    <button type="button" className={`mode-card${wide ? ' wide' : ''}`} onClick={() => onOpen(id)} data-testid={`mode-${id}`}>
+    <button type="button" className={`mode-card${wide ? ' wide' : ''}${star ? ' star' : ''}`} onClick={() => onOpen(id)} data-testid={`mode-${id}`}>
       <ModeIcon id={id} />
-      <b>{title}</b>
+      <b>{title}{star && <small className="mode-star">{star}</small>}</b>
       {wide && <svg className="chev" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M7 4l6 6-6 6" /></svg>}
     </button>
   );
@@ -104,6 +104,7 @@ export function HomeScreen({ onOpen, onDaily, dailyDone, online }: { onOpen: (id
 
       <section className="home-sec" aria-labelledby="h-duo">
         <h2 id="h-duo">İki kişilik</h2>
+        <ModeCard id="xox" title="Futbol X-O-X" onOpen={onOpen} wide star="Yeni · Yıldız mod" />
         <ModeCard id="yakin" title="Yakın Olan Kazanır" onOpen={onOpen} wide />
         <div className="mode-grid">
           <ModeCard id="teams" title={MODE_TITLE.teams.replace(', ', ',\n')} onOpen={onOpen} />

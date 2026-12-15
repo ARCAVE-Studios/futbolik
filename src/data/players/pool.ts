@@ -76,6 +76,7 @@ export function materialize(raw: RawPool): PlayerPool {
       birth: birth || undefined, death: death || undefined, female: !!(flags & 1),
       nationalities: nat.map((i) => countries[i]), positions: pos.map((i) => raw.PS[i][1]),
       posGroup: (pos.map((i) => raw.PS[i][2]).find(Boolean) as PosGroup | undefined) || undefined,
+      posGroups: [...new Set(pos.map((i) => raw.PS[i][2]).filter(Boolean))] as PosGroup[],
       clubs: clubsSt, national, awards, status: st2, statusBasis: STATUS_BASIS[basis] || '',
       currentClubId: st2 === 'active' ? (open.sort((a, b) => (b.from ?? 0) - (a.from ?? 0))[0]?.clubId) : undefined,
       lastClubId: lastSorted[0]?.clubId,
