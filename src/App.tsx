@@ -8,11 +8,13 @@ import { PlayScreen, type Phase } from './components/PlayScreen';
 import { EndScreen } from './components/EndScreen';
 import { Admin } from './components/Admin';
 import { Scoreboard, ConfirmDialog, SoundToggle } from './components/common';
-import { AccountButton } from './components/Account';
 import { AuthDialog } from './components/AuthDialog';
 import { ProfileSetup } from './components/ProfileSetup';
-import { DailyJokerDialog, JokerChip } from './components/Jokers';
-import { CurrencyChip, RewardToasts, Shop } from './components/Shop';
+import { DailyJokerDialog } from './components/Jokers';
+import { RewardToasts, Shop } from './components/Shop';
+import { AppHeader, HomeScreen, ProfileScreen, TabBar, type Tab } from './components/Home';
+import { SceneContext } from './components/Scene';
+import type { ModeId } from './components/ModeArt';
 import { useEconomy } from './contexts/EconomyContext';
 import { useAuth } from './contexts/AuthContext';
 import { installTapSounds, sfx } from './lib/fx';
@@ -24,12 +26,19 @@ import { takeOnlineIntent } from './components/OnlineDuel';
 import { supabaseEnabled } from './lib/supabase';
 import { CareerPath } from './components/CareerPath';
 import { Crossword } from './components/Crossword';
-import type { DuelMode } from './lib/duel/engine';
+import { MODE_TITLE, type DuelMode } from './lib/duel/engine';
 import { DEFAULT_QUESTIONS } from './data/questions';
 import { loadDaily, saveDaily, type DailyRecord } from './data/dailyStore';
 import { dailyQuestions, istanbulDateKey } from './lib/daily';
 
-type Screen = 'start' | 'play' | 'end' | 'admin' | 'daily' | 'hl' | 'gf' | 'duel' | 'kp' | 'cw' | 'shop';
+type Screen = Tab | 'yakin' | 'play' | 'end' | 'admin' | 'daily' | 'hl' | 'gf' | 'duel' | 'kp' | 'cw';
+const TAB_SCREENS: Screen[] = ['home', 'shop', 'profile'];
+
+/** Oyun ekranlarının ince üst çubuğundaki başlık */
+const SCREEN_TITLE: Partial<Record<Screen, string>> = {
+  yakin: 'Yakın Olan Kazanır', play: 'Yakın Olan Kazanır', end: 'Oyun sonu', admin: 'Soru bankası', daily: 'Günün Meydan Okuması',
+  hl: 'Hangisi Daha Fazla?', gf: 'Gizemli Futbolcu', kp: 'Kariyer Yolu', cw: 'Çengel Bulmaca', duel: 'Düello',
+};
 
 interface Game {
   settings: GameSettings; questions: Question[]; index: number; phase: Phase; pending: number | null; results: RoundResult[];
@@ -58,7 +67,7 @@ export default function App() {
   const [settings, setSettings] = useState<GameSettings>(loadSettings);
   // Davet bağlantısı (?oda=KOD) ya da Google girişinden dönüş: doğrudan çevrimiçi düelloya git
   const [onlineIntent, setOnlineIntent] = useState(() => (supabaseEnabled ? takeOnlineIntent() : null));
-  const [screen, setScreen] = useState<Screen>(onlineIntent ? 'duel' : 'start');
+  const [screen, setScreen] = useState<Screen>(onlineIntent ? 'duel' : 'home');
   const [game, setGame] = useState<Game | null>(null);
   const [quitOpen, setQuitOpen] = useState(false);
   const [hlActive, setHlActive] = useState(false);
@@ -71,6 +80,11 @@ export default function App() {
   const [kpActive, setKpActive] = useState(false);
   const [cwActive, setCwActive] = useState(false);
   const [daily, setDaily] = useState<DailyRecord[]>(loadDaily);
+  /** Ekranda kaç sahne/alt sayfa var (varsa ince oyun çubuğu gizlenir; geri düğmesi sahnede) */
+  const [scenes, setScenes] = useState(0);
+  const register = useCallback((d: 1 | -1) => setScenes((n) => Math.max(0, n + d)), []);
+  const goHome = useCallback(() => setScreen('home'), []);
+  const sceneApi = useMemo(() => ({ goHome, register }), [goHome, register]);
   const [lastDaily, setLastDaily] = useState<DailyRecord | null>(null);
   const today = useIstanbulDay();
   const auth = useAuth();
@@ -133,41 +147,41 @@ export default function App() {
   const scores = game ? totals(game.results) : [0, 0] as [number, number];
   const inGame = screen === 'play' && game;
   const playing = !!inGame || (screen === 'hl' && hlActive) || (screen === 'gf' && gfActive) || (screen === 'duel' && duelActive) || (screen === 'kp' && kpActive) || (screen === 'cw' && cwActive);
-  const navTo = (s: Screen) => { if (playing) { setQuitOpen(true); return; } setScreen(s); };
+  const isTab = TAB_SCREENS.includes(screen);
+  const tab: Tab = isTab ? (screen as Tab) : 'home';
+  const back = () => { if (playing) { setQuitOpen(true); return; } setScreen(screen === 'admin' ? 'profile' : 'home'); };
+  const openMode = (id: ModeId) => {
+    if (id === 'teams' || id === 'teamNat') { setOnlineIntent(null); setDuelMode(id); setScreen('duel'); return; }
+    if (id === 'online') { setOnlineIntent({ code: null, mode: 'yakin' }); setScreen('duel'); return; }
+    setScreen(id);
+  };
 
   return (
-    <div className="app">
-      <header className="topbar">
-        <button className="brand" onClick={() => navTo('start')} aria-label="Ana ekran">
-          <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="#f8fafc" /><path d="M16 9l6 4.5-2.3 7h-7.4L10 13.5z" fill="#0b1220" /></svg>
-          <span>Yakın Olan Kazanır</span>
-        </button>
-        <nav>
-          {!playing && <CurrencyChip on={screen === 'shop'} onOpen={() => setScreen(screen === 'shop' ? 'start' : 'shop')} />}
-          {!playing && <JokerChip />}
-          <AccountButton />
+    <SceneContext.Provider value={sceneApi}>
+    <div className={`app${isTab ? ' has-tabs' : ''}`}>
+      {isTab && <AppHeader tab={tab} onTab={setScreen} />}
+      {!isTab && (playing || scenes === 0) && (
+        <header className="gamebar">
+          <button type="button" className="gamebar-back" onClick={back} aria-label={playing ? 'Oyundan çık' : 'Geri'} data-testid={playing ? 'quit-game' : 'gamebar-back'}>
+            {playing
+              ? <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><path d="M5 5l10 10M15 5L5 15" /></svg>
+              : <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M12.5 4l-6 6 6 6" /></svg>}
+          </button>
+          <b className="gamebar-title">{screen === 'duel' ? (onlineIntent ? 'Online' : MODE_TITLE[duelMode]) : SCREEN_TITLE[screen]}</b>
           <SoundToggle />
-          {playing ? <button className="btn ghost sm" onClick={() => setQuitOpen(true)}>Oyundan çık</button>
-            : <>
-              <button className={`btn ghost sm hl-btn${screen === 'cw' ? ' on' : ''}`} onClick={() => setScreen('cw')} aria-label="Çengel Bulmaca" data-testid="nav-cw"><span className="long">Çengel Bulmaca</span><span className="short">Bulmaca</span></button>
-              <button className={`btn ghost sm hl-btn${screen === 'kp' ? ' on' : ''}`} onClick={() => setScreen('kp')} aria-label="Kariyer Yolu" data-testid="nav-kp"><span className="long">Kariyer Yolu</span><span className="short">Kariyer</span></button>
-              <button className={`btn ghost sm hl-btn${screen === 'gf' ? ' on' : ''}`} onClick={() => setScreen('gf')} aria-label="Gizemli Futbolcu" data-testid="nav-gf"><span className="long">Gizemli Futbolcu</span><span className="short">Gizemli</span></button>
-              <button className={`btn ghost sm hl-btn${screen === 'hl' ? ' on' : ''}`} onClick={() => setScreen('hl')} aria-label="Hangisi Daha Fazla?"><span className="long">Hangisi Daha Fazla?</span><span className="short">Hangisi?</span></button>
-              <button className={`btn ghost sm daily-btn${screen === 'daily' ? ' on' : ''}`} onClick={() => setScreen('daily')} aria-label="Günün Meydan Okuması"><span className="long">Günün Meydan Okuması</span><span className="short">Günlük</span></button>
-              <button className={`btn ghost sm${screen === 'admin' ? ' on' : ''}`} onClick={() => setScreen(screen === 'admin' ? 'start' : 'admin')}>{screen === 'admin' ? 'Oyuna dön' : 'Soru bankası'}</button>
-            </>}
-        </nav>
-      </header>
+        </header>
+      )}
 
       {inGame && game && game.questions[game.index] && (
         <div className="sb-wrap"><Scoreboard names={game.settings.names} scores={scores} round={game.index + 1} total={game.questions.length} /></div>
       )}
 
       <main className="screen" key={screen}>
-        {screen === 'start' && <StartScreen bank={bank} initial={settings} history={history} onStart={start} onClearHistory={() => { clearHistory(); setHistory([]); }}
-          onDaily={() => setScreen('daily')} dailyDone={daily.some((r) => r.date === today)} onHL={() => setScreen('hl')} onGF={() => setScreen('gf')} onKP={() => setScreen('kp')} onCW={() => setScreen('cw')} onDuel={(m) => { setDuelMode(m); setScreen('duel'); }}
+        {screen === 'home' && <HomeScreen onOpen={openMode} onDaily={() => setScreen('daily')} dailyDone={daily.some((r) => r.date === today)} online={supabaseEnabled} />}
+        {screen === 'profile' && <ProfileScreen history={history} onClearHistory={() => { clearHistory(); setHistory([]); }} onAdmin={() => setScreen('admin')} />}
+        {screen === 'yakin' && <StartScreen bank={bank} initial={settings} onStart={start}
           onOnline={supabaseEnabled ? () => { setOnlineIntent({ code: null, mode: 'yakin' }); setScreen('duel'); } : undefined} />}
-        {screen === 'duel' && <Duel key={duelMode + (onlineIntent?.mode || '')} mode={duelMode} roomMode={onlineIntent?.mode} defaultNames={settings.names} startOnline={!!onlineIntent} joinCode={onlineIntent?.code} onActiveChange={onDuelActive} onHome={() => setScreen('start')} />}
+        {screen === 'duel' && <Duel key={duelMode + (onlineIntent?.mode || '')} mode={duelMode} roomMode={onlineIntent?.mode} defaultNames={settings.names} startOnline={!!onlineIntent} joinCode={onlineIntent?.code} onActiveChange={onDuelActive} onHome={() => setScreen('home')} />}
         {screen === 'kp' && <CareerPath onActiveChange={setKpActive} />}
         {screen === 'cw' && <Crossword onActiveChange={setCwActive} />}
         {screen === 'gf' && <Mystery defaultName={settings.names[0]} onActiveChange={setGfActive} />}
@@ -178,24 +192,22 @@ export default function App() {
             phase={game.phase} result={game.phase === 'reveal' ? game.results[game.results.length - 1] : null}
             onGuess={onGuess} onReady={() => setGame((g) => (g ? { ...g, phase: 'guess1' } : g))} onNext={onNext} />
         )}
-        {screen === 'end' && game && game.mode === 'classic' && <EndScreen names={game.settings.names} results={game.results} onReplay={() => start(game.settings)} onNewSetup={() => { setGame(null); setScreen('start'); }} />}
+        {screen === 'end' && game && game.mode === 'classic' && <EndScreen names={game.settings.names} results={game.results} onReplay={() => start(game.settings)} onNewSetup={() => { setGame(null); setScreen('yakin'); }} />}
         {screen === 'end' && game && game.mode === 'daily' && (
           <>
             {lastDaily ? <ShareCard rec={lastDaily} /> : <p className="notice">Bu günün resmî sonucu daha önce kaydedilmişti; bu oyun günlük tabloya eklenmedi.</p>}
             <EndScreen names={game.settings.names} results={game.results} daily
-              onReplay={() => { setGame(null); setScreen('daily'); }} onNewSetup={() => { setGame(null); setScreen('start'); }} />
+              onReplay={() => { setGame(null); setScreen('daily'); }} onNewSetup={() => { setGame(null); setScreen('home'); }} />
           </>
         )}
         {screen === 'shop' && <Shop />}
         {screen === 'admin' && <Admin bank={bank} onChange={updateBank} onReset={() => setBank(resetQuestions())} />}
       </main>
 
-      <footer className="foot">
-        Veriler bağlantısı verilen kaynaklardan elle derlenmiştir; canlı veri bağlantısı yoktur. Her cevabın geçerlilik tarihi sonuç ekranında yazar.
-      </footer>
+      {isTab && <TabBar tab={tab} onTab={setScreen} />}
 
       <ConfirmDialog open={quitOpen} title="Oyundan çıkılsın mı?" body={screen === 'cw' ? 'İlerlemen kaydedildi; bu bulmacaya kaldığın yerden devam edebilirsin.' : screen === 'duel' && onlineLive ? 'Maçtan çıkarsan maçı hükmen kaybedersin; rakibin kazanır.' : screen === 'hl' ? 'Oyun burada biter; ulaştığın seri kaydedilir.' : screen === 'gf' || screen === 'duel' || screen === 'kp' ? 'Bu oyun yarıda kalır; skor kaydedilmez.' : 'Bu oyunun skoru kaydedilmeyecek.'} confirmLabel="Oyundan çık" danger
-        onCancel={() => setQuitOpen(false)} onConfirm={() => { setQuitOpen(false); setGame(null); setHlActive(false); setGfActive(false); setDuelActive(false); setKpActive(false); setCwActive(false); setScreen('start'); }} />
+        onCancel={() => setQuitOpen(false)} onConfirm={() => { setQuitOpen(false); setGame(null); setHlActive(false); setGfActive(false); setDuelActive(false); setKpActive(false); setCwActive(false); setScreen('home'); }} />
       <AuthDialog />
       <RewardToasts />
       {/* Oyun sürerken karşılama penceresi araya girmesin; oyun bitince açılır */}
@@ -203,5 +215,6 @@ export default function App() {
       {/* Günlük joker: oyun sürerken ya da giriş/profil penceresi açıkken araya girmez */}
       <DailyJokerDialog blocked={playing || !!auth.dialog || !!auth.profileDialog || quitOpen} />
     </div>
+    </SceneContext.Provider>
   );
 }
