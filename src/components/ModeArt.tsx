@@ -2,7 +2,7 @@
  * Mod görselleri: ana sayfa kart simgeleri ve sahne üst görselleri.
  * Yalnızca soyut şekil ve tipografi; futbolcu fotoğrafı, avatar, silüet, arma ya da forma YOK.
  */
-export type ModeId = 'hl' | 'gf' | 'kp' | 'cw' | 'yakin' | 'teams' | 'teamNat' | 'online';
+export type ModeId = 'hl' | 'gf' | 'kp' | 'cw' | 'yakin' | 'teams' | 'teamNat' | 'online' | 'tabu';
 
 /* ------------------------------ Ana sayfa simgeleri ------------------------------ */
 
@@ -22,6 +22,8 @@ export function ModeIcon({ id }: { id: ModeId }) {
       return <span className="mi mi-wide mi-blue"><i className="sq b">T</i>×<i className="sq b">T</i></span>;
     case 'teamNat':
       return <span className="mi mi-wide mi-amber"><i className="sq b">T</i>×<i className="sq a">M</i></span>;
+    case 'tabu':
+      return <span className="mi mi-magenta"><svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><path d="M5 8a4 4 0 0 1 4-4h10l8 8v11a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z" /><path d="M10 13h8M10 18h11" opacity=".55" /><circle cx="22.5" cy="22.5" r="6.5" fill="#fff" /><path d="M18 27l9-9" /></svg></span>;
     case 'online':
       return <span className="mi mi-dark"><svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><circle cx="16" cy="16" r="3" /><path d="M9.5 9.5a9 9 0 0 0 0 13M22.5 9.5a9 9 0 0 1 0 13M5.5 5.5a14.5 14.5 0 0 0 0 21M26.5 5.5a14.5 14.5 0 0 1 0 21" /></svg></span>;
   }
@@ -51,6 +53,16 @@ export function SceneArt({ id }: { id: ModeId }) {
     case 'teams':
     case 'teamNat':
       return <><div className="sa-sq bob blue">T</div><span className="sa-x">×</span><div className={`sa-sq bob2 ${id === 'teams' ? 'blue' : 'gold'}`}>{id === 'teams' ? 'T' : 'M'}</div></>;
+    case 'tabu':
+      return (
+        <>
+          <div className="sa-tabu bob tilt-l">
+            <b>OFSAYT</b>
+            <ul>{['yan hakem', 'bayrak', 'çizgi', 'kural', 'pozisyon'].map((w) => <li key={w}>{w}</li>)}</ul>
+          </div>
+          <span className="sa-buzz bob2">TABU!</span>
+        </>
+      );
     case 'online':
       return <div className="bob"><svg width="120" height="120" viewBox="0 0 120 120" fill="none" stroke="#5fe0b5" strokeWidth="4" strokeLinecap="round"><circle cx="60" cy="60" r="12" fill="#5fe0b5" stroke="none" /><path d="M38 38a31 31 0 0 0 0 44M82 38a31 31 0 0 1 0 44" /><path d="M24 24a51 51 0 0 0 0 72M96 24a51 51 0 0 1 0 72" opacity=".6" /></svg></div>;
   }

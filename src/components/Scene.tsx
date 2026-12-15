@@ -17,7 +17,7 @@ function useRegister() {
   useEffect(() => { register(1); return () => register(-1); }, [register]);
 }
 
-export type Tone = 'blue' | 'violet' | 'amber' | 'teal' | 'coral' | 'navy' | 'steel';
+export type Tone = 'blue' | 'violet' | 'amber' | 'teal' | 'coral' | 'navy' | 'steel' | 'magenta';
 
 const BackIcon = () => (
   <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M12.5 4l-6 6 6 6" /></svg>
