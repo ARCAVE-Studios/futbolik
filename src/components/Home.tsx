@@ -111,6 +111,11 @@ export function HomeScreen({ onOpen, onDaily, dailyDone, online }: { onOpen: (id
         </div>
       </section>
 
+      <section className="home-sec" aria-labelledby="h-group">
+        <h2 id="h-group">Arkadaşlarla</h2>
+        <ModeCard id="tabu" title="Futbol Tabu" onOpen={onOpen} wide />
+      </section>
+
       {online && (
         <button type="button" className="home-online" onClick={() => onOpen('online')} data-testid="mode-online">
           <ModeIcon id="online" />
