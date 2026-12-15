@@ -10,6 +10,8 @@ import { Admin } from './components/Admin';
 import { Scoreboard, ConfirmDialog, SoundToggle } from './components/common';
 import { AuthDialog } from './components/AuthDialog';
 import { ProfileSetup } from './components/ProfileSetup';
+import { Onboarding } from './components/Onboarding';
+import { shouldShowOnboarding } from './lib/onboarding';
 import { DailyJokerDialog } from './components/Jokers';
 import { RewardToasts, Shop } from './components/Shop';
 import { AppHeader, HomeScreen, ProfileScreen, TabBar, type Tab } from './components/Home';
@@ -69,6 +71,8 @@ export default function App() {
   // Davet bağlantısı (?oda=KOD) ya da Google girişinden dönüş: doğrudan çevrimiçi düelloya git
   const [onlineIntent, setOnlineIntent] = useState(() => (supabaseEnabled ? takeOnlineIntent() : null));
   const [screen, setScreen] = useState<Screen>(onlineIntent ? 'duel' : 'home');
+  // İlk açılış tanıtımı: yalnızca yeni kurulumda (davet bağlantısıyla gelene doğrudan oyunu açarız)
+  const [onboarding, setOnboarding] = useState(() => !onlineIntent && shouldShowOnboarding());
   const [game, setGame] = useState<Game | null>(null);
   const [quitOpen, setQuitOpen] = useState(false);
   const [hlActive, setHlActive] = useState(false);
@@ -214,9 +218,10 @@ export default function App() {
       <AuthDialog />
       <RewardToasts />
       {/* Oyun sürerken karşılama penceresi araya girmesin; oyun bitince açılır */}
-      <ProfileSetup hidden={playing} />
+      <ProfileSetup hidden={playing || onboarding} />
       {/* Günlük joker: oyun sürerken ya da giriş/profil penceresi açıkken araya girmez */}
-      <DailyJokerDialog blocked={playing || !!auth.dialog || !!auth.profileDialog || quitOpen} />
+      <DailyJokerDialog blocked={playing || onboarding || !!auth.dialog || !!auth.profileDialog || quitOpen} />
+      {onboarding && <Onboarding online={supabaseEnabled} onDone={() => { setOnboarding(false); setScreen('home'); }} />}
     </div>
     </SceneContext.Provider>
   );
