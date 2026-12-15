@@ -56,6 +56,8 @@ export interface PoolPlayer {
   nationalities: string[];
   positions: string[];
   posGroup?: PosGroup;
+  /** Oynadığı bütün mevkilerin grupları (ilk mevki posGroup'tadır) */
+  posGroups: PosGroup[];
   /** Kulüp kariyeri (millî takımlar hariç), başlangıç yılına göre sıralı */
   clubs: Stint[];
   /** Millî takım geçmişi (A ve genç millî takımlar) */
