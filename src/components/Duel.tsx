@@ -15,7 +15,7 @@ import { getPool, POOL_INFO } from '../data/players/pool';
 import { LEAGUES, LEAGUE_SEASON, TEAM_BY_ID } from '../data/leagues';
 import { CONTINENTS, NATIONS, type Continent } from '../data/nations';
 import { suggestionMeta } from '../lib/mysteryGuess';
-import { GUESS_MS, MODE_TITLE, PICK_MS, RESULT_MS, TARGET_SCORE, isDecided, type DuelMode, type DuelState, type Pick, type PickKind, type Seat } from '../lib/duel/engine';
+import { GUESS_MS, MODE_TITLE, PICK_MS, PICK_TRIES, RESULT_MS, TARGET_SCORE, canPick, isDecided, myPick, pickOrder, pickTurnOf, type DuelMode, type DuelState, type Pick, type PickKind, type Seat } from '../lib/duel/engine';
 import { PoolWorld } from '../lib/duel/world';
 import { LocalDuelSession, type DuelSession } from '../lib/duel/local';
 import type { NetState, RoomMode } from '../lib/duel/online';
@@ -100,8 +100,8 @@ function DuelSetup({ mode, names, loading, onStart, onOnline }: { mode: DuelMode
         { v: `${TARGET_SCORE} puan`, l: 'Kazanmak için', c: 'green' },
       ]} />
       <SceneSteps steps={mode === 'teams'
-        ? ['Sırayla birer takım seçersiniz.', <>İki takımda da <b>forma giymiş</b> bir futbolcu yazın.</>, <>Doğruyu ilk yazan puanı alır. <b>Süre Dondur</b> jokeri kullanılabilir.</>]
-        : ['Biri takım, diğeri ülke seçer.', <>O takımda oynamış <b>o ülkeden</b> bir futbolcu yazın.</>, <>Doğruyu ilk yazan puanı alır. <b>Süre Dondur</b> jokeri kullanılabilir.</>]} />
+        ? ['İkiniz de gizlice birer takım seçersiniz; seçimler birlikte açılır.', <>İki takımda da <b>forma giymiş</b> bir futbolcu yazın.</>, <>Doğruyu ilk yazan puanı alır. <b>Süre Dondur</b> jokeri kullanılabilir.</>]
+        : ['Biri takım, diğeri ülke seçer; seçimler birlikte açılır.', <>O takımda oynamış <b>o ülkeden</b> bir futbolcu yazın.</>, <>Doğruyu ilk yazan puanı alır. <b>Süre Dondur</b> jokeri kullanılabilir.</>]} />
       {supabaseEnabled && (
         <SceneChoices label="Nasıl oynamak istersin?" value={how} onChange={setHow} options={[
           { v: 'local', l: 'Aynı cihazda', sub: 'İki kişi tek telefonda', testid: 'duel-how-local' },
@@ -126,9 +126,11 @@ function DuelSetup({ mode, names, loading, onStart, onOnline }: { mode: DuelMode
         <section className="scene-card how">
           <ol>
             {mode === 'teams'
-              ? <li>Her rauntta iki oyuncu da birer takım seçer (seçim süresi {PICK_MS / 1000} sn). İlk seçen oyuncu raunttan raunda değişir. İkinci takım listesinde yalnızca ilk takımla en az bir ortak futbolcusu olan takımlar seçilebilir.</li>
-              : <li>Her rauntta bir oyuncu takım, diğeri milliyet seçer (seçim süresi {PICK_MS / 1000} sn). Görevler her raunt yer değiştirir; iki oyuncu da eşit sayıda takım ve milliyet seçer. Milliyet listesinde yalnızca o takımda oynamış futbolcusu olan ülkeler seçilebilir.</li>}
-            <li>Süre dolarsa sistem o oyuncu adına geçerli seçeneklerden rastgele birini seçer.</li>
+              ? <li>Her rauntta iki oyuncu da birer takım seçer (seçim süresi {PICK_MS / 1000} sn).</li>
+              : <li>Her rauntta bir oyuncu takım, diğeri milliyet seçer (seçim süresi {PICK_MS / 1000} sn). Görevler her raunt yer değiştirir; iki oyuncu da eşit sayıda takım ve milliyet seçer.</li>}
+            <li>Seçimler gizlidir: kimse rakibinin seçimini kendi seçimini yapmadan göremez. Online'da ikiniz aynı anda seçersiniz; aynı cihazda sırayla seçersiniz, ilk seçim ikinci oyuncuya gösterilmez. İki seçim de bitince birlikte açılır.</li>
+            <li>İki seçimin ortak futbolcusu yoksa (ya da ikiniz aynı takımı seçtiyseniz) seçimler gösterilir ve bir kez daha seçersiniz. Yine uymazsa sistem rastgele bir oyuncunun seçimini, diğeriyle ortak futbolcusu olan bir seçenekle değiştirir.</li>
+            <li>Süre dolarsa sistem o oyuncu adına rastgele seçer (rakip seçtiyse onunla ortak futbolcusu olan bir seçenek).</li>
             <li>Seçimler bitince iki oyuncunun da {GUESS_MS / 1000} saniyesi var. Doğru futbolcuyu ilk yazan 1 puan alır; yanlış cevap puan kaybettirmez, tekrar denenebilir.</li>
             <li>{GUESS_MS / 1000} saniyede kimse bilemezse puan verilmez, yeni raunt başlar. İlk {TARGET_SCORE} puana ulaşan kazanır.</li>
             <li>Yalnızca o takımda gerçekten forma giymiş futbolcular sayılır (Wikidata kulüp kariyeri; maç sayısı açıkça 0 olan kayıtlar sayılmaz). Türkçe karakter ve büyük/küçük harf fark etmez; tam ad, kısa ad ve bilinen diğer yazımlar kabul edilir.</li>
@@ -217,7 +219,7 @@ function PickChips({ s }: { s: DuelState }) {
     <div className="duel-matchup" aria-label="Bu raunttaki seçimler">
       {s.picks.map((p, i) => (
         <div key={i} className={`duel-pickcard ${seatCls(p.by)}`} data-testid={`pick-${i}`}>
-          <span className="duel-pk-kind">{p.kind === 'team' ? (teamLeague(p.value)?.league || 'Takım') : 'Milliyet'} · {s.names[p.by]}{p.auto ? ' (süre doldu, otomatik)' : ''}</span>
+          <span className="duel-pk-kind">{p.kind === 'team' ? (teamLeague(p.value)?.league || 'Takım') : 'Milliyet'} · {s.names[p.by]}{p.fixed ? ' (ortak futbolcu çıkmadı, sistem değiştirdi)' : p.auto ? ' (süre doldu, otomatik)' : ''}</span>
           <b>{pickLabel(p)}</b>
         </div>
       )).flatMap((el, i) => (i ? [<span key={`x${i}`} className="duel-x" aria-hidden="true">×</span>, el] : [el]))}
@@ -228,37 +230,74 @@ function PickChips({ s }: { s: DuelState }) {
 /* ---- Seçim ---- */
 
 function PickStage({ s, now, session }: { s: DuelState; now: number; session: DuelSession }) {
-  const turn = s.queue[0];
   const world = getWorld();
-  const valid = useMemo(() => new Set(world.options(turn.kind, s.picks)), [world, turn.kind, s.picks]);
-  const choose = (v: string) => session.send({ type: 'pick', seat: turn.seat, value: v });
-  const mine = session.seats.includes(turn.seat);
+  const local = session.seats.length > 1;
+  // Bu ekranda seçim yapacak koltuk: online'da kendi koltuğun; aynı cihazda sırası gelen oyuncu
+  const seat: Seat | null = local ? (s.queue[0]?.seat ?? null) : session.seats[0];
+  const turn = seat === null ? null : pickTurnOf(s, seat);
+  const active = seat !== null && !!turn && canPick(s, seat);
+  const kind = turn?.kind ?? 'team';
+  // Gizli seçim: seçenekler rakibin seçimine göre daraltılmaz
+  const valid = useMemo(() => new Set(world.options(kind, [])), [world, kind]);
+  const choose = (v: string) => { if (seat !== null) session.send({ type: 'pick', seat, value: v }); };
+  const order = pickOrder(s.mode, s.round);
+  const mine = !local && seat !== null ? myPick(s, seat) : null;
+  const last = s.pickTry >= PICK_TRIES;
   return (
     <>
-      <section className={`panel duel-turn ${seatCls(turn.seat)}`}>
+      <section className={`panel duel-turn ${seat !== null ? seatCls(seat) : ''}`}>
         <div className="duel-turn-head">
           <div>
-            <p className="kicker">Raunt {s.round} · {s.picks.length + 1}. seçim</p>
-            <h2 data-testid="duel-turn"><span className={`duel-who ${seatCls(turn.seat)}`}>{s.names[turn.seat]}</span> {turn.kind === 'team' ? 'bir takım seçiyor' : 'bir milliyet seçiyor'}</h2>
+            <p className="kicker">Raunt {s.round} · Gizli seçim{s.pickTry > 1 ? ` · ${s.pickTry}. deneme` : ''}</p>
+            <h2 data-testid="duel-turn">
+              {active && turn
+                ? <>{local ? <><span className={`duel-who ${seatCls(turn.seat)}`}>{s.names[turn.seat]}</span>, </> : null}{turn.kind === 'team' ? 'bir takım seç' : 'bir milliyet seç'}</>
+                : 'Rakibin seçimi bekleniyor'}
+            </h2>
           </div>
           <Countdown deadline={s.deadline} total={PICK_MS} now={now} label="sn seçim süresi" />
         </div>
-        {s.picks.length > 0 && <PickChips s={s} />}
+        <div className="duel-pickstatus" aria-label="Seçim durumu">
+          {order.map((t) => {
+            const p = s.picks.find((x) => x.by === t.seat);
+            const own = !local && t.seat === seat && p;
+            return (
+              <div key={t.seat} className={`duel-pickslot ${seatCls(t.seat)}${p ? ' done' : ''}`} data-testid={`pickslot-${t.seat}`}>
+                <span className="duel-pk-kind">{s.names[t.seat]} · {t.kind === 'team' ? 'Takım' : 'Milliyet'}</span>
+                <b>{own ? pickLabel(p) : p ? 'Seçti ✓' : 'Seçiyor…'}</b>
+              </div>
+            );
+          })}
+        </div>
+        {local && active && turn && s.picks.length > 0
+          ? <p className="hint duel-blind-note" data-testid="duel-handoff">{s.names[s.picks[0].by]} seçimini gizlice yaptı. Telefonu {s.names[turn.seat]} alsın; seçimler birlikte açılacak.</p>
+          : <p className="hint duel-blind-note">Seçimler gizli: ikiniz de seçince birlikte açılacak.</p>}
       </section>
-      {!mine ? (
-        <section className="panel duel-wait" data-testid="duel-wait-pick">
-          <span className="fx-loading">Rakibin {turn.kind === 'team' ? 'takımını' : 'milliyetini'} seçiyor…</span>
-          <p className="hint">Süre dolarsa sistem onun adına rastgele seçer. Senin sıran {s.queue.some((q) => session.seats.includes(q.seat)) ? 'hemen sonra' : 'tahmin aşamasında'}.</p>
+      {s.clash && (
+        <section className="panel duel-clash" role="status" data-testid="duel-clash">
+          <p className="duel-verdict">{s.clash.reason === 'same' ? 'İkiniz de aynı takımı seçtiniz.' : 'Bu iki seçimin ortak futbolcusu yok.'}</p>
+          <PickChips s={{ ...s, picks: s.clash.picks }} />
+          <p className="hint">{last ? 'Son deneme: yine uymazsa sistem rastgele bir seçimi uyumlu bir seçenekle değiştirecek.' : 'Yeniden seçin.'}</p>
         </section>
-      ) : turn.kind === 'team' ? <TeamPicker key={s.round + ':' + s.picks.length} valid={valid} taken={s.picks} onPick={choose} /> : <NationPicker key={s.round} valid={valid} onPick={choose} />}
+      )}
+      {active && turn ? (
+        turn.kind === 'team'
+          ? <TeamPicker key={`${s.round}:${s.pickTry}:${turn.seat}`} valid={valid} onPick={choose} />
+          : <NationPicker key={`${s.round}:${s.pickTry}:${turn.seat}`} valid={valid} onPick={choose} />
+      ) : (
+        <section className="panel duel-wait" data-testid="duel-wait-pick">
+          {mine && <p className="duel-mine">Seçimin: <b>{pickLabel(mine)}</b></p>}
+          <span className="fx-loading">Rakip seçiyor…</span>
+          <p className="hint">Rakibin senin seçimini göremez. Süre dolarsa sistem onun adına seçer.</p>
+        </section>
+      )}
     </>
   );
 }
 
-function TeamPicker({ valid, taken, onPick }: { valid: Set<string>; taken: Pick[]; onPick: (id: string) => void }) {
+function TeamPicker({ valid, onPick }: { valid: Set<string>; onPick: (id: string) => void }) {
   const [country, setCountry] = useState<string | null>(null);
   const league = LEAGUES.find((l) => l.code === country);
-  const constrained = taken.length > 0;
   return (
     <section className="panel duel-picker" aria-label="Takım seçimi">
       <p className="duel-step">1 · Ülke seç</p>
@@ -275,10 +314,9 @@ function TeamPicker({ valid, taken, onPick }: { valid: Set<string>; taken: Pick[
           <div className="duel-teams">
             {league.teams.map((t) => {
               const ok = valid.has(t.id);
-              const same = taken.some((p) => p.kind === 'team' && p.value === t.id);
               return (
                 <button key={t.id} type="button" className="duel-team" disabled={!ok} onClick={() => onPick(t.id)} data-team={t.id} data-testid={`team-${t.id}`}>
-                  <b>{t.name}</b>{!ok && <span>{same ? 'zaten seçildi' : constrained ? 'ortak futbolcu yok' : 'veri yok'}</span>}
+                  <b>{t.name}</b>{!ok && <span>veri yok</span>}
                 </button>
               );
             })}
@@ -304,7 +342,7 @@ function NationPicker({ valid, onPick }: { valid: Set<string>; onPick: (n: strin
         </div>
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Ülke ara…" aria-label="Ülke ara" data-testid="nat-search" />
       </div>
-      <p className="hint">Yalnızca seçilen takımda forma giymiş futbolcusu olan ülkeler listelenir.</p>
+      <p className="hint">Rakibinin takımını görmeden seç; seçimler birlikte açılır.</p>
       <div className="duel-nats">
         {list.map((n) => <button key={n.name} type="button" className="duel-nat" onClick={() => onPick(n.name)} data-testid={`nat-${n.name}`}>{n.name}</button>)}
         {!list.length && <p className="muted">Bu filtrede seçilebilecek ülke yok.</p>}
@@ -454,7 +492,7 @@ function ResultStage({ s, now, session, net }: { s: DuelState; now: number; sess
           </>
         );
       })()}
-      <p className="hint">{net ? 'İkiniz de hazır olunca ya da süre dolunca devam edilir. ' : ''}{decided ? 'Maç bitti.' : `Sonraki rauntta ${s.mode === 'teams' ? 'ilk takımı' : 'takımı'} ${s.names[s.round % 2 === 0 ? 0 : 1]} seçecek.`} Sonraki ekran {RESULT_MS / 1000} saniyede kendiliğinden açılır.</p>
+      <p className="hint">{net ? 'İkiniz de hazır olunca ya da süre dolunca devam edilir. ' : ''}{decided ? 'Maç bitti.' : s.mode === 'teamNat' ? `Sonraki rauntta takımı ${s.names[s.round % 2 === 0 ? 0 : 1]} seçecek.` : net ? '' : `Sonraki rauntta ilk seçimi ${s.names[s.round % 2 === 0 ? 0 : 1]} yapacak.`} Sonraki ekran {RESULT_MS / 1000} saniyede kendiliğinden açılır.</p>
     </section>
   );
 }

@@ -1426,3 +1426,14 @@ svg.acct-av{background:none}
 @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
 .bob{animation:bob 2.4s ease-in-out infinite}.bob2{animation:bob 2.4s ease-in-out .5s infinite}
 .mode-card b{white-space:pre-line}
+
+/* Düello: gizli seçim durumu */
+.duel-pickstatus{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.duel-pickslot{flex:1 1 160px;padding:10px 14px;border-radius:12px;background:#eff4fb;border:1px dashed var(--line)}
+.duel-pickslot.p1{border-left:5px solid var(--p1)}.duel-pickslot.p2{border-left:5px solid var(--p2)}
+.duel-pickslot.done{border-style:solid}
+.duel-pickslot b{display:block;font:800 22px/1.1 "Barlow Condensed",sans-serif}
+.duel-blind-note{margin:8px 0 0}
+.duel-clash{border-top:4px solid #e0a100}
+.duel-clash .duel-verdict{margin:0 0 4px}
+.duel-mine{margin:0 0 10px;font-size:16px}

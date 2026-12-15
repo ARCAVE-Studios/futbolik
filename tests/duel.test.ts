@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { newDuel, reduce, pickOrder, GUESS_MS, PICK_MS, RESULT_MS, TARGET_SCORE, type DuelState, type DuelWorld, type Pick } from '../src/lib/duel/engine';
+import { newDuel, reduce, pickOrder, hidePicksFrom, GUESS_MS, PICK_MS, RESULT_MS, TARGET_SCORE, type DuelState, type DuelWorld, type Pick } from '../src/lib/duel/engine';
 import { LocalDuelSession } from '../src/lib/duel/local';
 
 /* ------------------------------ Sahte dünya: motoru veri tabanından bağımsız sınamak için ------------------------------ */
@@ -35,18 +35,58 @@ describe('düello motoru – sıra sistemi', () => {
 });
 
 describe('düello motoru – raunt akışı', () => {
-  it('sırası olmayan oyuncu seçim yapamaz; geçersiz (ortak futbolcusu olmayan) seçim reddedilir', () => {
+  it('aynı anda seçim: iki oyuncu da herhangi sırayla seçer, bir oyuncu iki kez seçemez', () => {
     let s = newDuel('teams', ['Ali', 'Ece'], T0);
-    expect(pick(s, 1, 'A', T0 + 10)).toBe(s);
-    s = pick(s, 0, 'A', T0 + 10);
+    expect(s.pickStyle).toBe('together');
+    s = pick(s, 1, 'B', T0 + 10);
     expect(s.picks).toHaveLength(1);
-    expect(s.queue[0].seat).toBe(1);
-    expect(pick(s, 1, 'C', T0 + 20)).toBe(s); // A ile C'nin ortak futbolcusu yok
-    expect(pick(s, 1, 'A', T0 + 20)).toBe(s); // aynı takım
-    s = pick(s, 1, 'B', T0 + 20);
+    expect(s.deadline).toBe(T0 + PICK_MS); // ortak süre değişmez
+    expect(pick(s, 1, 'A', T0 + 20)).toBe(s);
+    expect(pick(s, 0, 'ZZZ', T0 + 20)).toBe(s); // listede olmayan değer
+    s = pick(s, 0, 'A', T0 + 20);
     expect(s.phase).toBe('guess');
+    expect(s.picks.map((p) => [p.by, p.value])).toEqual([[0, 'A'], [1, 'B']]);
     expect(s.deadline).toBe(T0 + 20 + GUESS_MS);
     expect(s.answerCount).toBe(1);
+  });
+
+  it('sırayla (aynı cihaz) seçimde sırası olmayan seçemez; ikinci oyuncunun seçenekleri ilk seçime göre daraltılmaz', () => {
+    let s = newDuel('teams', ['Ali', 'Ece'], T0, 7, 'turns');
+    expect(pick(s, 1, 'A', T0 + 10)).toBe(s);
+    s = pick(s, 0, 'A', T0 + 10);
+    expect(s.queue[0].seat).toBe(1);
+    expect(s.deadline).toBe(T0 + 10 + PICK_MS);
+    expect(fake.options('team', [])).toEqual(['A', 'B', 'C']);
+    s = pick(s, 1, 'C', T0 + 20); // A ile C'nin ortak futbolcusu yok: kabul edilir, sonra yeniden seçim
+    expect(s.phase).toBe('pick');
+    expect(s.clash).toEqual({ reason: 'none', picks: [expect.objectContaining({ by: 0, value: 'A' }), expect.objectContaining({ by: 1, value: 'C' })] });
+    expect(s.pickTry).toBe(2);
+    expect(s.picks).toEqual([]);
+    expect(s.queue.map((q) => q.seat)).toEqual([0, 1]);
+  });
+
+  it('uymayan eşleşme: bir kez yeniden seçilir, yine uymazsa sistem birini uyumlu bir seçenekle değiştirir', () => {
+    let s = newDuel('teams', ['Ali', 'Ece'], T0);
+    s = pick(pick(s, 0, 'A', T0 + 1), 1, 'A', T0 + 2); // aynı takım
+    expect(s).toMatchObject({ phase: 'pick', pickTry: 2, clash: { reason: 'same' }, deadline: T0 + 2 + PICK_MS });
+    s = pick(pick(s, 0, 'A', T0 + 3), 1, 'C', T0 + 4); // ortak futbolcu yok, son deneme
+    expect(s.phase).toBe('guess');
+    expect(s.clash).toBeNull();
+    expect(s.picks.filter((p) => p.fixed)).toHaveLength(1);
+    expect(fake.answers(s.picks).length).toBeGreaterThan(0);
+    // Değişen seçim, diğeriyle uyumlu
+    const kept = s.picks.find((p) => !p.fixed)!;
+    expect(['A', 'C']).toContain(kept.value);
+  });
+
+  it('seçim aşamasında rakibin seçimi gizlenir (çevrimiçi yayın görünümü)', () => {
+    let s = newDuel('teams', ['Ali', 'Ece'], T0);
+    s = pick(s, 0, 'A', T0 + 1);
+    const view = hidePicksFrom(s, 1);
+    expect(view.picks).toEqual([{ kind: 'team', value: '', by: 0, auto: false, hidden: true }]);
+    expect(hidePicksFrom(s, 0)).toBe(s);
+    const done = pick(s, 1, 'B', T0 + 2);
+    expect(hidePicksFrom(done, 1)).toBe(done);
   });
 
   it('yanlış cevap puan getirmez, doğruyu ilk yazan 1 puan alır', () => {
@@ -82,8 +122,16 @@ describe('düello motoru – raunt akışı', () => {
     expect(s.picks).toEqual([]);
   });
 
-  it('seçim süresi (10 sn) dolarsa geçerli seçeneklerden biri otomatik seçilir', () => {
+  it('aynı anda seçimde süre dolarsa seçmeyen oyuncu adına rakibin seçimiyle uyumlu bir seçenek seçilir', () => {
     let s = newDuel('teams', ['Ali', 'Ece'], T0);
+    s = pick(s, 1, 'C', T0 + 5);
+    s = tick(s, T0 + PICK_MS);
+    expect(s.phase).toBe('guess');
+    expect(s.picks[0]).toMatchObject({ by: 0, auto: true, value: 'B' });
+  });
+
+  it('seçim süresi (10 sn) dolarsa geçerli seçeneklerden biri otomatik seçilir', () => {
+    let s = newDuel('teams', ['Ali', 'Ece'], T0, 3, 'turns');
     s = tick(s, T0 + PICK_MS);
     expect(s.picks).toHaveLength(1);
     expect(s.picks[0]).toMatchObject({ by: 0, auto: true });
@@ -111,7 +159,7 @@ describe('düello motoru – raunt akışı', () => {
     expect(tick(s, now + RESULT_MS * 10)).toBe(s);
   });
 
-  it('Takım+Milliyet: milliyet listesi takıma göre daralır ve kesişim aranır', () => {
+  it('Takım+Milliyet: takım ve milliyetin kesişimi aranır', () => {
     let s = newDuel('teamNat', ['Ali', 'Ece'], T0);
     expect(s.queue[0]).toEqual({ seat: 0, kind: 'team' });
     s = pick(s, 0, 'A', T0 + 1);
@@ -140,6 +188,9 @@ describe('yerel oturum', () => {
     sess.subscribe((s) => seen.push(s.rev));
     sess.subscribe((s) => seen2.push(s.rev));
     expect(sess.seats).toEqual([0, 1]);
+    expect(sess.getState().pickStyle).toBe('turns');
+    sess.send({ type: 'pick', seat: 1, value: 'B' }); // sırası değil
+    expect(sess.getState().picks).toHaveLength(0);
     sess.send({ type: 'pick', seat: 0, value: 'A' });
     sess.send({ type: 'pick', seat: 1, value: 'B' });
     now += 5000;
