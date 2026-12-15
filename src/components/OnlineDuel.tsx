@@ -9,6 +9,8 @@
  * Odadayken adres çubuğunda ?oda=KOD durur: sayfa yenilenirse aynı odaya geri girilir.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Scene, SceneButton, SceneSeg } from './Scene';
+import { ModeIcon, SceneArt } from './ModeArt';
 import { useAuth } from '../contexts/AuthContext';
 import { useEconomy } from '../contexts/EconomyContext';
 import { sfx } from '../lib/fx';
@@ -80,8 +82,12 @@ function loadRounds(): number {
   return QUIZ_DEFAULT_ROUNDS;
 }
 
-export function OnlineDuel({ mode, joinCode, onActiveChange, onHome, onLocal }: {
+export function OnlineDuel({ mode, joinCode, autoFind, onActiveChange, onHome, onBack, onLocal }: {
   mode: RoomMode; joinCode: string | null; onActiveChange: (a: boolean, live?: boolean) => void; onHome: () => void; onLocal: (m: RoomMode) => void;
+  /** Düello sahnesinde "Rakip bul" seçildiyse: giriş yapılmışsa aramaya hemen başla */
+  autoFind?: boolean;
+  /** Sahnenin geri düğmesi (verilmezse ana sayfa) */
+  onBack?: () => void;
 }) {
   const auth = useAuth();
   const economy = useEconomy();
@@ -189,6 +195,13 @@ export function OnlineDuel({ mode, joinCode, onActiveChange, onHome, onLocal }: 
   }, [searching]);
 
   const search = (m: RoomMode) => { setError(''); setNotice(''); setPhase({ k: 'search', mode: m, since: Date.now() }); };
+  const autoFound = useRef(false);
+  useEffect(() => {
+    if (!autoFind || autoFound.current || !auth.user || joinCode) return;
+    autoFound.current = true;
+    sfx.start();
+    search(mode);
+  }, [autoFind, auth.user, joinCode, mode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Eşleşilen rakip odaya hiç bağlanmazsa (sekmesini kapattı, vazgeçti) aramaya geri dön
   const matchedWaiting = phase.k === 'room' && phase.info.matched && !started ? phase.info : null;
@@ -211,21 +224,20 @@ export function OnlineDuel({ mode, joinCode, onActiveChange, onHome, onLocal }: 
 
   if (!auth.user) {
     return (
-      <div className="duel online-lobby">
-        <section className="panel duel-intro">
-          <p className="kicker">Online{joinCode ? ' · Oda kodu ile' : ` · ${ROOM_MODE_TITLE[roomMode]}`}</p>
-          <h1>{joinCode ? 'Arkadaşınla online oyna' : 'Online oyna'}</h1>
-          <p className="lede">Online oyun için giriş yapman gerekiyor (e-posta ya da Google). Giriş yaptıktan sonra bu ekrana geri dönersin{joinCode ? <> ve <b>{joinCode}</b> odasına otomatik girersin</> : null}.</p>
+      <Scene tone="navy" visual={<SceneArt id="online" />} title={joinCode ? 'Arkadaşınla oyna' : 'Online oyna'} onBack={onBack} testid="scene-online"
+        tagline={joinCode ? <>Davet: <b>{joinCode}</b> odası</> : 'Rakip bul ya da arkadaşını davet et.'}
+        cta={<>
+          <SceneButton testid="online-signin" onClick={() => {
+            try { if (joinCode) sessionStorage.setItem(PENDING_KEY, joinCode); else sessionStorage.setItem(PENDING_KEY, `MENU:${roomMode}`); } catch { /* yoksay */ }
+            void auth.signIn();
+          }}>Giriş yap</SceneButton>
+          <SceneButton secondary onClick={() => onLocal(roomMode)}>Aynı cihazda oyna</SceneButton>
+        </>}>
+        <section className="scene-card">
+          <p className="scene-p">Online oyun için giriş yapman gerekiyor (e-posta ya da Google). Giriş yaptıktan sonra bu ekrana geri dönersin{joinCode ? <> ve <b>{joinCode}</b> odasına otomatik girersin</> : null}.</p>
           {auth.error && <p className="err">{auth.error}</p>}
-          <div className="row wrap">
-            <button className="btn primary big" data-testid="online-signin" onClick={() => {
-              try { if (joinCode) sessionStorage.setItem(PENDING_KEY, joinCode); else sessionStorage.setItem(PENDING_KEY, `MENU:${roomMode}`); } catch { /* yoksay */ }
-              void auth.signIn();
-            }}>Giriş yap</button>
-            <button className="btn ghost big" onClick={() => onLocal(roomMode)}>Aynı cihazda oyna</button>
-          </div>
         </section>
-      </div>
+      </Scene>
     );
   }
 
@@ -242,45 +254,38 @@ export function OnlineDuel({ mode, joinCode, onActiveChange, onHome, onLocal }: 
   }
 
   return (
-    <div className="duel online-lobby">
-      <section className="panel duel-intro">
-        <p className="kicker">Online · {isQuiz(roomMode) ? 'Tam isabet 2, en yakın tahmin 1 puan' : `İlk ${TARGET_SCORE} puan kazanır`}</p>
-        <h1>Online oyna</h1>
-        <p className="lede">Rastgele bir rakiple eşleş ya da bir oda kurup kodu arkadaşına gönder.</p>
-        <div className="seg sm online-mode" role="radiogroup" aria-label="Oyun modu">
+    <Scene tone="navy" visual={<SceneArt id="online" />} title="Online oyna" tagline="Rakip bul ya da arkadaşını davet et." onBack={onBack} testid="scene-online"
+      cta={<>
+        <SceneButton onClick={() => { sfx.start(); search(roomMode); }} testid="online-find">Rakip bul</SceneButton>
+        <SceneButton secondary onClick={() => onLocal(roomMode)}>Aynı cihazda oyna</SceneButton>
+      </>}>
+      {error && <p className="err scene-card" role="alert" data-testid="online-error">{error}</p>}
+      {notice && !error && <p className="scene-note" role="status" data-testid="online-notice">{notice}</p>}
+      <div className="scene-field">
+        <span className="scene-label" id="om-label">Mod seç</span>
+        <div className="scene-modes" role="radiogroup" aria-labelledby="om-label">
           {ROOM_MODES.map((m) => (
-            <button key={m} type="button" role="radio" aria-checked={roomMode === m} className={roomMode === m ? 'on' : ''} onClick={() => setRoomMode(m)} data-testid={`online-mode-${m}`}>{ROOM_MODE_TITLE[m]}</button>
+            <button key={m} type="button" role="radio" aria-checked={roomMode === m} className={roomMode === m ? 'on' : ''} onClick={() => setRoomMode(m)} data-testid={`online-mode-${m}`}>
+              <ModeIcon id={m === 'yakin' ? 'yakin' : m} /><b>{ROOM_MODE_TITLE[m]}</b>
+            </button>
           ))}
         </div>
-        {isQuiz(roomMode) && <p className="muted">Yakın Olan Kazanır: ikiniz aynı soruyu kendi cihazınızda aynı anda cevaplarsınız; rakibin tahmini cevapla birlikte açıklanır. Her soru için {QUIZ_GUESS_MS / 1000} saniye var.</p>}
-        <p className="muted">Giriş yapan: <b>{auth.user.name}</b> · Rakibin bu adı görür.</p>
-      </section>
-      {error && <p className="err panel" role="alert" data-testid="online-error">{error}</p>}
-      {notice && !error && <p className="panel hint" role="status" data-testid="online-notice">{notice}</p>}
-      <section className="panel online-card online-match">
-        <h2>Rakip bul</h2>
-        <p className="muted">{ROOM_MODE_TITLE[roomMode]} oynamak isteyen biriyle otomatik eşleşirsin; maç kendiliğinden başlar.{isQuiz(roomMode) ? ` Rastgele maçlar ${QUIZ_DEFAULT_ROUNDS} soru.` : ''}</p>
-        <button className="btn primary big" onClick={() => { sfx.start(); search(roomMode); }} data-testid="online-find">Rakip bul</button>
-      </section>
-      <h2 className="duel-sub">Arkadaşınla oyna</h2>
-      <div className="online-cards">
-        <section className="panel online-card">
-          <h2>Oda kur</h2>
-          {isQuiz(roomMode) && (
-            <div className="seg sm online-mode" role="radiogroup" aria-label="Soru sayısı">
-              {QUIZ_ROUND_OPTIONS.map((n) => (
-                <button key={n} type="button" role="radio" aria-checked={rounds === n} className={rounds === n ? 'on' : ''} data-testid={`online-rounds-${n}`}
-                  onClick={() => { setRounds(n); try { localStorage.setItem(ROUNDS_KEY, String(n)); } catch { /* yoksay */ } }}>{n} soru</button>
-              ))}
-            </div>
-          )}
-          <p className="muted">{ROOM_MODE_TITLE[roomMode]} · Odayı kuran 1. oyuncu olur; rakibin 2. oyuncu.</p>
-          <button className="btn primary big" onClick={() => { sfx.start(); void enter({ create: roomMode }); }} data-testid="online-create">Oda kur</button>
-        </section>
-        <JoinCard onJoin={(c) => void enter({ join: c })} />
       </div>
-      <p className="center"><button className="btn ghost" onClick={() => onLocal(roomMode)}>Aynı cihazda oyna</button></p>
-    </div>
+      <p className="scene-note">{isQuiz(roomMode)
+        ? `İkiniz aynı soruyu kendi cihazınızda aynı anda cevaplarsınız; her soru ${QUIZ_GUESS_MS / 1000} saniye. Rastgele maçlar ${QUIZ_DEFAULT_ROUNDS} soru.`
+        : `Doğruyu ilk yazan puanı alır; ilk ${TARGET_SCORE} puan kazanır.`}</p>
+      <section className="scene-card online-friend">
+        <h2>Arkadaşınla oyna</h2>
+        <JoinCard onJoin={(c) => void enter({ join: c })} />
+        {isQuiz(roomMode) && (
+          <SceneSeg label="Oda kurarsan soru sayısı" value={rounds} testid={(n) => `online-rounds-${n}`}
+            onChange={(n) => { setRounds(n); try { localStorage.setItem(ROUNDS_KEY, String(n)); } catch { /* yoksay */ } }}
+            options={QUIZ_ROUND_OPTIONS.map((n) => ({ v: n, l: `${n} soru` }))} />
+        )}
+        <button type="button" className="scene-dashed" onClick={() => { sfx.start(); void enter({ create: roomMode }); }} data-testid="online-create">Yeni oda kur, kodu paylaş</button>
+      </section>
+      <p className="scene-signed"><svg width="16" height="16" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="10" cy="10" r="8" /><path d="M6.5 10.5l2.2 2.2 4.8-5" /></svg><b>{auth.user.name}</b> olarak giriş yaptın · Rakibin bu adı görür.</p>
+    </Scene>
   );
 }
 
@@ -289,13 +294,12 @@ function JoinCard({ onJoin }: { onJoin: (code: string) => void }) {
   const code = normalizeRoomCode(v);
   const bad = v.replace(/[\s-]/g, '').length >= ROOM_CODE_LEN && !code;
   return (
-    <form className="panel online-card" onSubmit={(e) => { e.preventDefault(); if (code) onJoin(code); }}>
-      <h2>Koda katıl</h2>
-      <label htmlFor="room-code" className="muted">Arkadaşının verdiği {ROOM_CODE_LEN} haneli kod</label>
+    <form className="join-row" onSubmit={(e) => { e.preventDefault(); if (code) onJoin(code); }}>
+      <label htmlFor="room-code" className="sr-only">Arkadaşının verdiği {ROOM_CODE_LEN} haneli kod</label>
       <input id="room-code" className="online-code-input" value={v} maxLength={8} autoComplete="off" autoCapitalize="characters" spellCheck={false}
-        placeholder="ÖRN. K7M2Q" onChange={(e) => setV(e.target.value.toUpperCase())} data-testid="online-code" />
+        placeholder={`${ROOM_CODE_LEN} haneli kod`} onChange={(e) => setV(e.target.value.toUpperCase())} data-testid="online-code" />
+      <button className="join-btn" type="submit" disabled={!code} data-testid="online-join">Katıl</button>
       {bad && <p className="err">Kod {ROOM_CODE_LEN} karakter olmalı; harf ve 2–9 arası rakamlar (I, O, 0, 1 kullanılmaz).</p>}
-      <button className="btn primary big" type="submit" disabled={!code} data-testid="online-join">Katıl</button>
     </form>
   );
 }

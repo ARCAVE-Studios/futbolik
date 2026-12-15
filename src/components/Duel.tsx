@@ -7,6 +7,8 @@
  * src/components/OnlineDuel.tsx) olabilir; çevrimiçide bu ekran yalnızca kendi koltuğunun hamlelerini gösterir.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Scene, SceneButton, SceneChoices, SceneLink, SceneStats, SceneSteps } from './Scene';
+import { SceneArt } from './ModeArt';
 import { confettiBurst, confettiParty, pulseClass, sfx } from '../lib/fx';
 import { Digit } from './common';
 import { getPool, POOL_INFO } from '../data/players/pool';
@@ -40,13 +42,15 @@ const seatCls = (s: Seat) => (s === 0 ? 'p1' : 'p2');
 /* ------------------------------ Kök ------------------------------ */
 
 export function Duel({ mode, roomMode, defaultNames, joinCode, startOnline, onActiveChange, onHome }: { mode: DuelMode; roomMode?: RoomMode; defaultNames: [string, string]; joinCode?: string | null; startOnline?: boolean; onActiveChange: (a: boolean, live?: boolean) => void; onHome: () => void }) {
-  const [online, setOnline] = useState((!!joinCode || !!startOnline) && supabaseEnabled);
-  // "Yakın Olan Kazanır"ın aynı cihazdaki oyunu ana ekrandadır
-  if (online) return <OnlineDuel mode={roomMode || mode} joinCode={joinCode || null} onActiveChange={onActiveChange} onHome={onHome} onLocal={(m) => (m === 'yakin' ? onHome() : setOnline(false))} />;
-  return <LocalDuel mode={mode} defaultNames={defaultNames} onActiveChange={onActiveChange} onHome={onHome} onOnline={() => setOnline(true)} />;
+  const [online, setOnline] = useState<false | 'menu' | 'find'>((!!joinCode || !!startOnline) && supabaseEnabled ? 'menu' : false);
+  // Düello sahnesinden gelindiyse "Geri" düello sahnesine döner; ana sayfadaki Online kartından gelindiyse ana sayfaya
+  const fromScene = !startOnline && !joinCode;
+  if (online) return <OnlineDuel mode={roomMode || mode} joinCode={joinCode || null} autoFind={online === 'find'} onActiveChange={onActiveChange} onHome={onHome}
+    onBack={fromScene ? () => setOnline(false) : undefined} onLocal={(m) => (m === 'yakin' ? onHome() : setOnline(false))} />;
+  return <LocalDuel mode={mode} defaultNames={defaultNames} onActiveChange={onActiveChange} onHome={onHome} onOnline={(how) => setOnline(how)} />;
 }
 
-function LocalDuel({ mode, defaultNames, onActiveChange, onHome, onOnline }: { mode: DuelMode; defaultNames: [string, string]; onActiveChange: (a: boolean) => void; onHome: () => void; onOnline: () => void }) {
+function LocalDuel({ mode, defaultNames, onActiveChange, onHome, onOnline }: { mode: DuelMode; defaultNames: [string, string]; onActiveChange: (a: boolean) => void; onHome: () => void; onOnline: (how: 'menu' | 'find') => void }) {
   const [session, setSession] = useState<DuelSession | null>(null);
   const [names, setNames] = useState<[string, string]>(() => loadNames(defaultNames));
   const [loading, setLoading] = useState(false);
@@ -69,57 +73,69 @@ function LocalDuel({ mode, defaultNames, onActiveChange, onHome, onOnline }: { m
 
 /* ------------------------------ Kurulum ------------------------------ */
 
-function DuelSetup({ mode, names, loading, onStart, onOnline }: { mode: DuelMode; names: [string, string]; loading: boolean; onStart: (n: [string, string]) => void; onOnline: () => void }) {
+type How = 'local' | 'find' | 'friend';
+
+function DuelSetup({ mode, names, loading, onStart, onOnline }: { mode: DuelMode; names: [string, string]; loading: boolean; onStart: (n: [string, string]) => void; onOnline: (how: 'menu' | 'find') => void }) {
   const [n1, setN1] = useState(names[0]);
   const [n2, setN2] = useState(names[1]);
+  const [how, setHow] = useState<How>('local');
+  const [rules, setRules] = useState(false);
   const a = n1.trim() || 'Oyuncu 1', b = n2.trim() || 'Oyuncu 2';
   const same = a.toLocaleLowerCase('tr') === b.toLocaleLowerCase('tr');
+  const go = () => {
+    if (how === 'find') { onOnline('find'); return; }
+    if (how === 'friend') { onOnline('menu'); return; }
+    if (!same && !loading) onStart([a, b]);
+  };
   return (
-    <div className="duel">
-      <section className="panel duel-intro">
-        <p className="kicker">2 kişilik düello · İlk {TARGET_SCORE} puan kazanır</p>
-        <h1 data-testid="duel-title">{MODE_TITLE[mode]}</h1>
-        <p className="lede">{mode === 'teams'
-          ? 'Oyuncular sırayla birer takım seçer. Sonra iki takımda da forma giymiş bir futbolcu aranır; doğru ismi ilk yazan puanı alır.'
-          : 'Bir oyuncu takım, diğeri milliyet seçer. Sonra o takımda forma giymiş ve o ülkeyi temsil eden bir futbolcu aranır; doğru ismi ilk yazan puanı alır.'}</p>
-        {supabaseEnabled ? (
-          <div className="duel-online-cta">
-            <div>
-              <b>Online oyna</b>
-              <span>Rastgele bir rakiple eşleş ya da bir oda kurup 5 haneli kodu arkadaşına gönder. Giriş yapmış olmalısın.</span>
-            </div>
-            <button type="button" className="btn primary" onClick={onOnline} data-testid="duel-online">Online oyna</button>
-          </div>
-        ) : (
-          <p className="duel-local" role="note"><b>Aynı cihazda:</b> iki oyuncu aynı ekranda oynar; seçimler, cevaplar ve puanlar ayrı tutulur.</p>
-        )}
-      </section>
-      {supabaseEnabled && <h2 className="duel-sub">Aynı cihazda iki kişi</h2>}
-      <form className="panel setup" onSubmit={(e) => { e.preventDefault(); if (!same && !loading) onStart([a, b]); }}>
-        <div className="players">
-          <div className="field"><label htmlFor="d1">1. oyuncu</label><input id="d1" className="p1" value={n1} maxLength={18} onChange={(e) => setN1(e.target.value)} placeholder="Oyuncu 1" /></div>
-          <span className="vs" aria-hidden="true">VS</span>
-          <div className="field"><label htmlFor="d2">2. oyuncu</label><input id="d2" className="p2" value={n2} maxLength={18} onChange={(e) => setN2(e.target.value)} placeholder="Oyuncu 2" /></div>
-        </div>
-        {same && <p className="err">İki oyuncuya farklı isim ver.</p>}
-        <div className="start-foot">
-          <p className="muted">{POOL_INFO.players.toLocaleString('tr-TR')} futbolculuk veri tabanı · {LEAGUES.length} ülkenin en üst ligi ({LEAGUE_SEASON})</p>
-          <button className="btn primary big" type="submit" disabled={same || loading} data-testid="duel-start">{loading ? <span className="fx-loading">Veri tabanı açılıyor…</span> : 'Maçı başlat'}</button>
-        </div>
-      </form>
-      <section className="panel how">
-        <h2>Kurallar</h2>
-        <ol>
-          {mode === 'teams'
-            ? <li>Her rauntta iki oyuncu da birer takım seçer (seçim süresi {PICK_MS / 1000} sn). İlk seçen oyuncu raunttan raunda değişir. İkinci takım listesinde yalnızca ilk takımla en az bir ortak futbolcusu olan takımlar seçilebilir.</li>
-            : <li>Her rauntta bir oyuncu takım, diğeri milliyet seçer (seçim süresi {PICK_MS / 1000} sn). Görevler her raunt yer değiştirir; iki oyuncu da eşit sayıda takım ve milliyet seçer. Milliyet listesinde yalnızca o takımda oynamış futbolcusu olan ülkeler seçilebilir.</li>}
-          <li>Süre dolarsa sistem o oyuncu adına geçerli seçeneklerden rastgele birini seçer.</li>
-          <li>Seçimler bitince iki oyuncunun da {GUESS_MS / 1000} saniyesi var. Doğru futbolcuyu ilk yazan 1 puan alır; yanlış cevap puan kaybettirmez, tekrar denenebilir.</li>
-          <li>{GUESS_MS / 1000} saniyede kimse bilemezse puan verilmez, yeni raunt başlar. İlk {TARGET_SCORE} puana ulaşan kazanır.</li>
-          <li>Yalnızca o takımda gerçekten forma giymiş futbolcular sayılır (Wikidata kulüp kariyeri; maç sayısı açıkça 0 olan kayıtlar sayılmaz). Türkçe karakter ve büyük/küçük harf fark etmez; tam ad, kısa ad ve bilinen diğer yazımlar kabul edilir.</li>
-        </ol>
-      </section>
-    </div>
+    <Scene tone={mode === 'teams' ? 'blue' : 'steel'} visual={<SceneArt id={mode} />} title={MODE_TITLE[mode]} testid="scene-duel"
+      tagline={mode === 'teams' ? 'İki takımda da oynamış futbolcuyu ilk sen yaz.' : 'Bu takımda oynamış, bu ülkeden bir futbolcu bul.'}
+      cta={<SceneButton onClick={go} disabled={how === 'local' && (same || loading)} testid="duel-start">
+        {how === 'local' ? (loading ? <span className="fx-loading">Veri tabanı açılıyor…</span> : 'Düelloya başla') : how === 'find' ? 'Rakip bul' : 'Devam et'}
+      </SceneButton>}>
+      <h2 className="sr-only" data-testid="duel-title">{MODE_TITLE[mode]}</h2>
+      <SceneStats items={[
+        { v: `${PICK_MS / 1000} sn`, l: 'Seçim süresi', c: 'blue' },
+        { v: `${GUESS_MS / 1000} sn`, l: 'Cevap süresi', c: 'blue' },
+        { v: `${TARGET_SCORE} puan`, l: 'Kazanmak için', c: 'green' },
+      ]} />
+      <SceneSteps steps={mode === 'teams'
+        ? ['Sırayla birer takım seçersiniz.', <>İki takımda da <b>forma giymiş</b> bir futbolcu yazın.</>, <>Doğruyu ilk yazan puanı alır. <b>Süre Dondur</b> jokeri kullanılabilir.</>]
+        : ['Biri takım, diğeri ülke seçer.', <>O takımda oynamış <b>o ülkeden</b> bir futbolcu yazın.</>, <>Doğruyu ilk yazan puanı alır. <b>Süre Dondur</b> jokeri kullanılabilir.</>]} />
+      {supabaseEnabled && (
+        <SceneChoices label="Nasıl oynamak istersin?" value={how} onChange={setHow} options={[
+          { v: 'local', l: 'Aynı cihazda', sub: 'İki kişi tek telefonda', testid: 'duel-how-local' },
+          { v: 'find', l: 'Rakip bul', sub: 'Online, rastgele bir rakiple', testid: 'duel-online' },
+          { v: 'friend', l: 'Arkadaşınla', sub: 'Oda kur ya da kodla katıl', testid: 'duel-how-friend' },
+        ]} />
+      )}
+      {how === 'local' && (
+        <>
+          <form className="scene-card scene-players" onSubmit={(e) => { e.preventDefault(); go(); }}>
+            <label className="p1">1. oyuncu<input id="d1" value={n1} maxLength={18} onChange={(e) => setN1(e.target.value)} placeholder="Oyuncu 1" /></label>
+            <span className="vs" aria-hidden="true">VS</span>
+            <label className="p2">2. oyuncu<input id="d2" value={n2} maxLength={18} onChange={(e) => setN2(e.target.value)} placeholder="Oyuncu 2" /></label>
+            <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
+          </form>
+          {same && <p className="err">İki oyuncuya farklı isim ver.</p>}
+        </>
+      )}
+      <p className="scene-note">{POOL_INFO.players.toLocaleString('tr-TR')} futbolculuk veri tabanı · {LEAGUES.length} ülkenin en üst ligi ({LEAGUE_SEASON})</p>
+      <div className="scene-links"><SceneLink onClick={() => setRules((v) => !v)}>{rules ? 'Kuralları gizle' : 'Tüm kurallar'}</SceneLink></div>
+      {rules && (
+        <section className="scene-card how">
+          <ol>
+            {mode === 'teams'
+              ? <li>Her rauntta iki oyuncu da birer takım seçer (seçim süresi {PICK_MS / 1000} sn). İlk seçen oyuncu raunttan raunda değişir. İkinci takım listesinde yalnızca ilk takımla en az bir ortak futbolcusu olan takımlar seçilebilir.</li>
+              : <li>Her rauntta bir oyuncu takım, diğeri milliyet seçer (seçim süresi {PICK_MS / 1000} sn). Görevler her raunt yer değiştirir; iki oyuncu da eşit sayıda takım ve milliyet seçer. Milliyet listesinde yalnızca o takımda oynamış futbolcusu olan ülkeler seçilebilir.</li>}
+            <li>Süre dolarsa sistem o oyuncu adına geçerli seçeneklerden rastgele birini seçer.</li>
+            <li>Seçimler bitince iki oyuncunun da {GUESS_MS / 1000} saniyesi var. Doğru futbolcuyu ilk yazan 1 puan alır; yanlış cevap puan kaybettirmez, tekrar denenebilir.</li>
+            <li>{GUESS_MS / 1000} saniyede kimse bilemezse puan verilmez, yeni raunt başlar. İlk {TARGET_SCORE} puana ulaşan kazanır.</li>
+            <li>Yalnızca o takımda gerçekten forma giymiş futbolcular sayılır (Wikidata kulüp kariyeri; maç sayısı açıkça 0 olan kayıtlar sayılmaz). Türkçe karakter ve büyük/küçük harf fark etmez; tam ad, kısa ad ve bilinen diğer yazımlar kabul edilir.</li>
+          </ol>
+        </section>
+      )}
+    </Scene>
   );
 }
 

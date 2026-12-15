@@ -3,6 +3,8 @@
  * GÖRSEL KURALI: futbolcu fotoğrafı, avatar, silüet, arma veya forma görseli YOKTUR; yalnızca metin ve ızgara.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Scene, SceneButton, SceneStats, SceneSteps } from './Scene';
+import { SceneArt } from './ModeArt';
 import { useEconomy } from '../contexts/EconomyContext';
 import { confettiBurst, confettiParty, pulseClass, sfx } from '../lib/fx';
 import {
@@ -10,7 +12,6 @@ import {
   type ArrowDir, type CwPuzzle, type CwWord, type WordDir,
 } from '../lib/crossword';
 import { loadCw, recordLevel, saveProgress, totalStars, unlockedLevel, type CwStore } from '../data/crosswordStore';
-import { CROSSWORD_BANK } from '../data/crosswordBank';
 import { useJokers } from '../contexts/JokerContext';
 import { JokerIcon } from './Jokers';
 
@@ -51,31 +52,23 @@ function LevelMap({ store, unlocked, onOpen }: { store: CwStore; unlocked: numbe
     const to = t < lastTier ? TIER_START[t + 1] - 1 : Math.max(from + 11, Math.ceil((unlocked + 6) / 6) * 6);
     return { name, t, from, to, spec: levelSpec(from) };
   });
+  const jokers = useJokers();
+  const cur = tiers.find((x) => unlocked >= x.from && unlocked <= x.to) || tiers[0];
   return (
-    <div className="cw-map">
-      <section className="panel cw-hero">
-        <MiniGridArt />
-        <div>
-          <p className="kicker">Tek kişilik · Seviye seviye · {CROSSWORD_BANK.length} futbol kelimesi</p>
-          <h1>Futbol Çengel Bulmaca</h1>
-          <p className="muted">Gazete çengeli, futbol diliyle. İpucu kutusundaki ok cevabın yönünü gösterir; kelimeler birbirine kenetlenir. Bulmacayı bitir, yıldızları topla, bir sonraki seviyenin kilidini aç.</p>
-          <div className="cw-hero-stats">
-            <span><b>{done}</b> seviye tamam</span>
-            <span><b>{stars}</b> ★</span>
-          </div>
-          <button type="button" className="btn primary big" onClick={() => onOpen(unlocked)} data-testid="cw-continue">
-            {resume ? `Seviye ${unlocked}: kaldığın yerden devam et` : done ? `Seviye ${unlocked}'i oyna` : 'Seviye 1 ile başla'}
-          </button>
-        </div>
-      </section>
-
+    <Scene tone="teal" visual={<SceneArt id="cw" />} title="Çengel Bulmaca" tagline="Futbol kelimeleriyle seviye seviye bulmaca." testid="scene-cw"
+      cta={<SceneButton onClick={() => onOpen(unlocked)} testid="cw-continue">{resume ? `${unlocked}. seviyeye devam et` : done ? `${unlocked}. seviyeyi oyna` : '1. seviye ile başla'}</SceneButton>}>
+      <SceneStats items={[
+        { v: done, l: 'Seviye tamam', c: 'green' },
+        { v: stars, l: 'Yıldız', c: 'gold' },
+        { v: jokers.ready ? jokers.counts.letter : '—', l: 'Harf Aç', c: 'blue' },
+      ]} />
       {tiers.map(({ name, t, from, to, spec }) => {
         if (from > unlocked + 12 && t > 0) return null;
         return (
-          <section key={t} className={`panel cw-tier${from > unlocked ? ' locked' : ''}`}>
-            <div className="row between wrap">
+          <section key={t} className={`cw-tier${from > unlocked ? ' locked' : ''}${t === cur.t ? ' cur' : ''}`}>
+            <div className="cw-tier-head">
               <h2>{name}</h2>
-              <span className="muted cw-tier-meta">Seviye {from}{t < lastTier ? `–${to}` : '+'} · {spec.rows}×{spec.cols} ızgara</span>
+              <span className="cw-tier-meta">Seviye {from}{t < lastTier ? `–${to}` : '+'} · {spec.rows}×{spec.cols}</span>
             </div>
             <ol className="cw-levels">
               {Array.from({ length: to - from + 1 }, (_, i) => from + i).map((n) => {
@@ -95,18 +88,12 @@ function LevelMap({ store, unlocked, onOpen }: { store: CwStore; unlocked: numbe
           </section>
         );
       })}
-
-      <section className="panel how">
-        <h2>Nasıl oynanır?</h2>
-        <ol>
-          <li>Bir harf kutusuna ya da ipucu kutusuna dokun. Seçili kelime renklenir, ipucu üstte büyük yazılır.</li>
-          <li>Ekrandaki klavyeyle (ya da bilgisayar klavyesiyle) yaz. Aynı kutuya tekrar dokunursan yön değişir.</li>
-          <li>Kelime doğruysa yeşile döner ve kilitlenir; yanlışsa kutular sallanır. Çok sıkışırsan <b>İpucu</b> al: seçili kelimeden bir harf açılır.</li>
-          <li>İpucu almadan bitirirsen <b>3 yıldız</b>, en çok 2 ipucu alırsan <b>2 yıldız</b>, daha fazlasında <b>1 yıldız</b>. Seviyeyi istediğin zaman tekrar oynayıp yıldızını yükseltebilirsin.</li>
-          <li><b>Harf Aç jokeri</b> de bir harf açar ama ipucu sayılmaz, yıldızın düşmez. Jokerleri her gün günlük jokerden kazanırsın.</li>
-        </ol>
-      </section>
-    </div>
+      <SceneSteps steps={[
+        'Bir kutuya dokun, ipucu üstte büyük yazılır. Ekrandaki klavyeyle yaz.',
+        <>Doğru kelime yeşile döner. Takılırsan <b>İpucu</b> ya da <b>Harf Aç</b> jokeri kullan.</>,
+        <>İpucusuz bitir <b>3 yıldız</b>, en çok 2 ipucuyla 2 yıldız. Harf Aç ipucu sayılmaz.</>,
+      ]} />
+    </Scene>
   );
 }
 
@@ -114,14 +101,6 @@ function LockIcon() {
   return <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" fill="currentColor" /><path d="M5 7V5a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" strokeWidth="1.8" /></svg>;
 }
 
-function MiniGridArt() {
-  const cells = ['c', 'G', 'O', 'L', 'x', 'O', 'x', 'x', 'c', 'L', 'İ', 'G', 'x', 'x', 'x', 'x'];
-  return (
-    <div className="cw-art" aria-hidden="true">
-      {cells.map((c, i) => <span key={i} className={c === 'c' ? 'clue' : c === 'x' ? 'blank' : ''}>{c === 'c' ? '▸' : c === 'x' ? '' : c}</span>)}
-    </div>
-  );
-}
 
 // ——— Tek seviye ———
 

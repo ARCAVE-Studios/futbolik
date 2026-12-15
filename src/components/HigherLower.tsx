@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Scene, SceneButton, SceneLink, SceneName, SceneSeg, SceneStats, SceneSteps, SubPage } from './Scene';
+import { SceneArt } from './ModeArt';
 import { useEconomy } from '../contexts/EconomyContext';
 import { streakOutcome } from '../lib/economy';
 import { createPortal } from 'react-dom';
@@ -298,27 +300,24 @@ export function HigherLower({ defaultName, onActiveChange }: { defaultName: stri
       onReplay={start} onBoard={() => { setTab('board'); setView('home'); }} onProfile={() => { setTab('profile'); setView('home'); }} onHome={() => { setTab('play'); setView('home'); }} />;
   }
 
-  return (
-    <div className="hl-setup">
-      <div className="sk-tabs seg" role="tablist" aria-label="Hangisi Daha Fazla? bölümleri">
-        {([['play', 'Oyna'], ['board', 'Liderlik tablosu'], ['profile', 'Profil ve istatistik']] as [Tab, string][]).map(([t, l]) => (
-          <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{l}</button>
-        ))}
-      </div>
-      {tab === 'play' && <StreakHome name={name} setName={setName} store={store} practice={practice} setPractice={setPractice}
-        setIds={setIds} setSetIds={setSetIds} onStart={start} today={today} online={online} />}
-      {tab === 'board' && <Leaderboard players={players} online={online} currentKey={playerKey(player)} today={today} />}
-      {tab === 'profile' && <Profile store={store} current={playerKey(player)} legacyCount={legacy.history.length} today={today}
-        onSelect={(n) => { setName(n); setStore(setCurrentPlayer(n)); }} onDelete={(k) => setStore(deletePlayer(k))} />}
-    </div>
-  );
+  if (tab === 'board') return <SubPage title="Liderlik tablosu" tone="blue" onBack={() => setTab('play')}><Leaderboard players={players} online={online} currentKey={playerKey(player)} today={today} /></SubPage>;
+  if (tab === 'profile') {
+    return (
+      <SubPage title="Profil ve istatistik" tone="blue" onBack={() => setTab('play')}>
+        <Profile store={store} current={playerKey(player)} legacyCount={legacy.history.length} today={today}
+          onSelect={(n) => { setName(n); setStore(setCurrentPlayer(n)); }} onDelete={(k) => setStore(deletePlayer(k))} />
+      </SubPage>
+    );
+  }
+  return <StreakHome name={name} setName={setName} store={store} practice={practice} setPractice={setPractice}
+    setIds={setIds} setSetIds={setSetIds} onStart={start} today={today} online={online} onBoard={() => setTab('board')} onProfile={() => setTab('profile')} />;
 }
 
 /* ------------------------------ Ana ekran (Oyna) ------------------------------ */
 
-function StreakHome({ name, setName, store, practice, setPractice, setIds, setSetIds, onStart, today, online }: {
+function StreakHome({ name, setName, store, practice, setPractice, setIds, setSetIds, onStart, today, online, onBoard, onProfile }: {
   name: string; setName: (s: string) => void; store: StreakStore; practice: boolean; setPractice: (b: boolean) => void;
-  setIds: string[]; setSetIds: (s: string[]) => void; onStart: () => void; today: string; online: OnlineState;
+  setIds: string[]; setSetIds: (s: string[]) => void; onStart: () => void; today: string; online: OnlineState; onBoard: () => void; onProfile: () => void;
 }) {
   const [showData, setShowData] = useState(false);
   const pkey = playerKey(name);
@@ -338,110 +337,64 @@ function StreakHome({ name, setName, store, practice, setPractice, setIds, setSe
   const known = Object.values(store.players).sort((a, b) => b.best - a.best).slice(0, 8);
 
   return (
-    <>
-      <section className="panel hl-hero">
-        <div className="hl-hero-text">
-          <p className="kicker">Sonsuz seri · Yanlış yapana kadar devam</p>
-          <h1>Hangisi Daha Fazla?</h1>
-          <p className="lede">İki futbolcu, iki kulüp ya da iki turnuva. Aynı istatistik, tek soru: hangisinin rakamı daha yüksek? Her doğru seriyi 1 artırır, ilk yanlışta oyun biter.</p>
-          <ul className="facts">
-            <li><b>∞</b> soru sınırı yok</li>
-            <li><b>{formatNumber(allPairs().length, 0)}</b> doğrulanmış eşleşme</li>
-            <li><b>{STAT_SETS.length}</b> kategori</li>
-          </ul>
+    <Scene tone="blue" visual={<SceneArt id="hl" />} title="Hangisi Daha Fazla?" tagline="İki rakam, tek soru: hangisi daha yüksek?" testid="scene-hl"
+      action={{ label: 'Liderlik', onClick: onBoard, testid: 'hl-board' }}
+      cta={<SceneButton onClick={() => { if (canStart) onStart(); }} disabled={!canStart} testid="hl-start">Seriye başla</SceneButton>}>
+      <SceneStats items={[
+        { v: sum.best, l: 'Rekorun', c: 'gold' },
+        { v: sum.today, l: 'Bugünkü en iyi', c: 'blue' },
+        { v: rank ? `${rank}.` : '—', l: 'Sıran (bu cihaz)', c: 'green' },
+      ]} />
+      <SceneName id="hl-name" value={name} onChange={setName} valid={validName}
+        known={known.map((p) => ({ key: p.key, name: p.name, best: p.best, on: p.key === pkey }))} />
+      <SceneSteps steps={[
+        'İki kart gelir, rakamlar gizlidir.',
+        <>Değeri yüksek olana dokun. Her doğru <b>seriyi 1 artırır</b>.</>,
+        '!İlk yanlışta seri biter, rekorun kaydedilir.',
+      ]} />
+      <SceneSeg label="Oyun türü" value={practice ? 'p' : 'r'} onChange={(v) => setPractice(v === 'p')}
+        options={[{ v: 'r', l: 'Resmî seri' }, { v: 'p', l: 'Antrenman' }]} />
+      <p className="scene-note">{practice ? 'Antrenman: kategori seç; rekorlara ve liderlik tablosuna işlenmez.' : 'Karışık kategoriler, her 10 soruda 3 kolay · 4 orta · 3 zor. Rekorlara ve tabloya işlenir.'}</p>
+      {practice && (
+        <div className="scene-card filters hl-cats">
+          {GROUPS.map((g) => {
+            const sets = STAT_SETS.filter((s) => s.group === g);
+            const all = sets.every((s) => setIds.includes(s.id));
+            return (
+              <fieldset className="field" key={g}>
+                <legend className="row between"><span>{GROUP_LABEL[g]}</span><button type="button" className="link-btn sm" onClick={() => toggleGroup(g)}>{all ? 'Hiçbirini seçme' : 'Hepsini seç'}</button></legend>
+                <div className="chips">
+                  {sets.map((s) => (
+                    <button type="button" key={s.id} aria-pressed={setIds.includes(s.id)} className={`chip hlg-${g}${setIds.includes(s.id) ? ' on' : ''}`} onClick={() => toggle(s.id)}>{s.label}</button>
+                  ))}
+                </div>
+              </fieldset>
+            );
+          })}
         </div>
-        <div className="sk-hero-mini" aria-hidden="true"><span>🔥</span><b>{sum.best}</b><small>REKORUN</small></div>
-      </section>
-
-      <form className="panel setup" onSubmit={(e) => { e.preventDefault(); if (canStart) onStart(); }}>
-        <div className="field">
-          <label htmlFor="hl-name">Kullanıcı adın (liderlik tablosunda görünür)</label>
-          <input id="hl-name" className="p1" value={name} maxLength={18} onChange={(e) => setName(e.target.value)} placeholder="ör. Eyüp" autoComplete="nickname" />
-          {known.length > 0 && (
-            <div className="chips sk-players" aria-label="Bu cihazdaki oyuncular">
-              {known.map((p) => <button type="button" key={p.key} className={`chip${p.key === pkey ? ' on' : ''}`} aria-pressed={p.key === pkey} onClick={() => setName(p.name)}>{p.name} <small className="muted">· {p.best}</small></button>)}
-            </div>
-          )}
-          {!validName && <span className="err">Kullanıcı adı en az 2 karakter olmalı.</span>}
-        </div>
-
-        <fieldset className="field">
-          <legend>Oyun türü</legend>
-          <div className="seg" role="radiogroup">
-            <button type="button" role="radio" aria-checked={!practice} className={!practice ? 'on' : ''} onClick={() => setPractice(false)}>Resmî seri (tüm kategoriler)</button>
-            <button type="button" role="radio" aria-checked={practice} className={practice ? 'on' : ''} onClick={() => setPractice(true)}>Antrenman (kategori seç)</button>
-          </div>
-          <span className="hint">{practice ? 'Antrenman oyunları rekorlara ve liderlik tablosuna işlenmez.' : 'Herkes aynı kurallarla oynar: karışık kategoriler, her 10 soruda 3 kolay · 4 orta · 3 zor. Sonuç rekorlarına ve liderlik tablosuna işlenir.'}</span>
-        </fieldset>
-
-        {practice && (
-          <div className="filters hl-cats">
-            {GROUPS.map((g) => {
-              const sets = STAT_SETS.filter((s) => s.group === g);
-              const all = sets.every((s) => setIds.includes(s.id));
-              return (
-                <fieldset className="field" key={g}>
-                  <legend className="row between"><span>{GROUP_LABEL[g]}</span><button type="button" className="link-btn sm" onClick={() => toggleGroup(g)}>{all ? 'Hiçbirini seçme' : 'Hepsini seç'}</button></legend>
-                  <div className="chips">
-                    {sets.map((s) => (
-                      <button type="button" key={s.id} aria-pressed={setIds.includes(s.id)} className={`chip hlg-${g}${setIds.includes(s.id) ? ' on' : ''}`} onClick={() => toggle(s.id)}>{s.label}</button>
-                    ))}
-                  </div>
-                </fieldset>
-              );
-            })}
-          </div>
-        )}
-
-        <div className="start-foot">
-          <p className={canStart || !validName ? 'muted' : 'err'}>
-            {practice && setIds.length === 0 ? 'En az bir kategori seç.'
-              : practice && pairCount < 10 ? `Seçimine uyan yalnızca ${pairCount} eşleşme var; kategori ekle.`
-                : `${formatNumber(pairCount, 0)} eşleşmelik havuz. Bir oyunda aynı karşılaştırma tekrar gelmez.`}
-          </p>
-          <button className="btn primary big" type="submit" disabled={!canStart}>Seriye başla 🔥</button>
-        </div>
-      </form>
-
-      {prof && (
-        <section className="panel">
-          <div className="row between wrap"><h2>{prof.name}</h2><span className="muted small">{onlineWritable(online) ? 'Çevrimiçi tabloya bağlı' : 'Bu cihazda kayıtlı'}</span></div>
-          <div className="hl-stats">
-            <div><span className="muted">Kişisel rekor</span><b className="gold-t">{sum.best}</b></div>
-            <div><span className="muted">Bugünkü en iyi</span><b>{sum.today}</b></div>
-            <div><span className="muted">Son oyun</span><b>{sum.last}</b></div>
-            <div><span className="muted">Sıralama (bu cihaz)</span><b>{rank ? `${rank}.` : '—'}</b></div>
-            <div><span className="muted">Oyun</span><b>{sum.games}</b></div>
-          </div>
-        </section>
       )}
-
-      <section className="panel how">
-        <h2>Nasıl oynanır?</h2>
-        <ol>
-          <li>İki kart çıkar; rakamlar tahmin edene kadar gizlidir. Değeri daha yüksek olan karta dokun (klavyede ← / →).</li>
-          <li>Her doğru cevap <b>seriyi 1 artırır</b>. Soru sınırı yoktur.</li>
-          <li>İlk yanlış cevapta seri biter; sonucun ve rekorun anında kaydedilir.</li>
-          <li>5, 10, 20, 30, 50 ve 100’de özel kutlama; 10, 20, 30, 50 ve 100’de kalıcı rozet kazanırsın.</li>
-        </ol>
-      </section>
-
-      <section className="panel">
-        <button type="button" className="link-btn" onClick={() => setShowData((v) => !v)} aria-expanded={showData}>{showData ? 'Veri bilgisini gizle' : 'Veriler nereden geliyor? (kategoriler, ölçüm tanımları, kaynaklar)'}</button>
-        {showData && (
-          <div className="hl-data">
-            <p className="muted">Her soruda iki taraf aynı tablodan, aynı ölçüm tanımıyla gelir. Zorluk, iki değerin birbirine yakınlığından hesaplanır (yakın değerler = zor). Havuz büyüdükçe yeni doğrulanmış setler otomatik olarak seriye katılır.</p>
-            <ul>
-              {STAT_SETS.map((s) => (
-                <li key={s.id}><b>{s.label}</b> <span className="muted">({s.entries.length} kayıt)</span><br /><span className="small">{s.measure}</span><br /><SourceLine s={s.source} /></li>
-              ))}
-            </ul>
-            <h3 className="hl-h3">Henüz eklenmeyen kategoriler</h3>
-            <ul>{PENDING_CATEGORIES.map((p) => <li key={p.label}><b>{p.label}:</b> <span className="small">{p.reason}</span></li>)}</ul>
-          </div>
-        )}
-      </section>
-    </>
+      <p className={`scene-note${canStart || !validName ? '' : ' err'}`}>
+        {practice && setIds.length === 0 ? 'En az bir kategori seç.'
+          : practice && pairCount < 10 ? `Seçimine uyan yalnızca ${pairCount} eşleşme var; kategori ekle.`
+            : `${formatNumber(pairCount, 0)} eşleşmelik havuz. 5, 10, 20, 30, 50 ve 100'de kutlama ve rozet.`}
+      </p>
+      <div className="scene-links">
+        <SceneLink onClick={onProfile}>Profil ve istatistik</SceneLink>
+        <SceneLink onClick={() => setShowData((v) => !v)}>{showData ? 'Veri bilgisini gizle' : 'Veriler nereden geliyor?'}</SceneLink>
+      </div>
+      {showData && (
+        <div className="scene-card hl-data">
+          <p className="muted">Her soruda iki taraf aynı tablodan, aynı ölçüm tanımıyla gelir. Zorluk, iki değerin birbirine yakınlığından hesaplanır (yakın değerler = zor). Havuz büyüdükçe yeni doğrulanmış setler otomatik olarak seriye katılır.</p>
+          <ul>
+            {STAT_SETS.map((s) => (
+              <li key={s.id}><b>{s.label}</b> <span className="muted">({s.entries.length} kayıt)</span><br /><span className="small">{s.measure}</span><br /><SourceLine s={s.source} /></li>
+            ))}
+          </ul>
+          <h3 className="hl-h3">Henüz eklenmeyen kategoriler</h3>
+          <ul>{PENDING_CATEGORIES.map((p) => <li key={p.label}><b>{p.label}:</b> <span className="small">{p.reason}</span></li>)}</ul>
+        </div>
+      )}
+    </Scene>
   );
 }
 

@@ -3,6 +3,8 @@
  * GÖRSEL KURALI: futbolcu fotoğrafı, avatar, silüet, kulüp arması veya forma görseli YOKTUR; yalnızca metin ve kartlar.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Scene, SceneButton, SceneLink, SceneSeg, SceneStats, SceneSteps, SubPage } from './Scene';
+import { SceneArt } from './ModeArt';
 import { useEconomy } from '../contexts/EconomyContext';
 import { scoreOutcome } from '../lib/economy';
 import { confettiBurst, confettiParty, pulseClass, sfx } from '../lib/fx';
@@ -34,7 +36,7 @@ export function CareerPath({ onActiveChange }: { onActiveChange: (active: boolea
   const { award } = useEconomy();
   const [store, setStore] = useState<CareerStore>(loadCareer);
   const [view, setView] = useState<View>('home');
-  const [tab, setTab] = useState<Tab>('daily');
+  const [tab, setTab] = useState<Tab>('play');
   const [level, setLevel] = useState<CareerLevel>(store.level || 'mixed');
   const [game, setGame] = useState<Game | null>(null);
   const [end, setEnd] = useState<EndInfo | null>(null);
@@ -128,29 +130,10 @@ export function CareerPath({ onActiveChange }: { onActiveChange: (active: boolea
 
   if (view === 'end' && end) return <CareerEnd end={end} store={store} onReplay={start} onHome={() => { setTab('play'); setView('home'); }} />;
 
-  return (
-    <div className="gf kp">
-      <section className="panel gf-hero kp-hero">
-        <div className="gf-hero-text">
-          <p className="kicker">Yeni mod · Kulüp kulüp ipucu</p>
-          <h1>Kariyer Yolu</h1>
-          <p className="lede">Futbolcunun oynadığı kulüpler tek tek açılır: en az bilinen kulüp önce, en ünlüsü en son. Ne kadar az kulüpte bilirsen o kadar çok puan. Sonucunu cevabı ele vermeden paylaş.</p>
-          <ul className="facts">
-            <li><b>{CAREER_PLAYERS.length.toLocaleString('tr-TR')}</b> futbolcu</li>
-            <li><b>{CAREER_PLAYERS.reduce((s, p) => s + p.clues.length, 0).toLocaleString('tr-TR')}</b> kulüp ipucu</li>
-            <li><b>Her gün</b> yeni bir futbolcu</li>
-          </ul>
-        </div>
-        <ol className="kp-path-art" aria-hidden="true"><li>?</li><li>?</li><li>?</li><li>★</li></ol>
-      </section>
-
-      <div className="sk-tabs seg" role="tablist" aria-label="Kariyer Yolu bölümleri">
-        {([['daily', 'Günün Kariyer Yolu'], ['play', '10 futbolcu'], ['rules', 'Kurallar ve kaynaklar']] as [Tab, string][]).map(([t, l]) => (
-          <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)} data-testid={`kp-tab-${t}`}>{l}</button>
-        ))}
-      </div>
-
-      {tab === 'daily' && (
+  if (tab === 'rules') return <SubPage title="Kurallar ve kaynaklar" tone="amber" onBack={() => setTab('play')}><Rules /></SubPage>;
+  if (tab === 'daily') {
+    return (
+      <SubPage title="Günün Kariyer Yolu" tone="amber" onBack={() => setTab('play')}>
         <section className="panel kp-daily">
           <p className="kicker">#{dailyNumber(today)} · {formatDayTr(today)}</p>
           <h2>Günün futbolcusu</h2>
@@ -166,33 +149,38 @@ export function CareerPath({ onActiveChange }: { onActiveChange: (active: boolea
           )}
           <DailyStatsView store={store} today={today} />
         </section>
-      )}
+      </SubPage>
+    );
+  }
 
-      {tab === 'play' && (
-        <form className="panel setup" onSubmit={(e) => { e.preventDefault(); start(); }}>
-          <fieldset className="field">
-            <legend>Zorluk</legend>
-            <div className="seg gf-levels" role="radiogroup" aria-label="Zorluk">
-              {LEVELS.map((l) => (
-                <button type="button" key={l} role="radio" aria-checked={level === l} className={level === l ? 'on' : ''} onClick={() => setLevel(l)} data-testid={`kp-level-${l}`}>
-                  {LEVEL_LABEL[l]} <small>{l === 'mixed' ? CAREER_PLAYERS.length : CAREER_COUNTS[l]}</small>
-                </button>
-              ))}
-            </div>
-            <span className="hint">
-              {level === 'mixed' ? `Karışık: ${MIXED_SPLIT.easy} kolay, ${MIXED_SPLIT.medium} orta, ${MIXED_SPLIT.hard} zor futbolcu.` : `${LEVEL_LABEL[level]} seviyeden ${GAME_SIZE} futbolcu.`}
-              {' '}Zorluk, futbolcunun kaç dilde Wikipedia maddesi olduğuna göre belirlenir. Son oyunlarında gelenler mümkün olduğunca tekrar gelmez.
-            </span>
-          </fieldset>
-          <div className="start-foot">
-            <p className="muted">{store.games.length ? <>Rekorun: <b>{bestScore(store.games)}/{MAX_SCORE}</b> · {store.games.length} oyun</> : 'İlk oyununu oyna, rekorunu kaydet.'}</p>
-            <button type="submit" className="btn primary big" data-testid="kp-start">Oyuna başla</button>
-          </div>
-        </form>
-      )}
-
-      {tab === 'rules' && <Rules />}
-    </div>
+  const ds = dailyStats(store.daily, today, prevDay);
+  return (
+    <Scene tone="amber" visual={<SceneArt id="kp" />} title="Kariyer Yolu" tagline="Kulüpler tek tek açılır. Kaç kulüpte bilirsin?" testid="scene-kp"
+      cta={<SceneButton onClick={start} testid="kp-start">10 futbolcuyla oyna</SceneButton>}>
+      <SceneStats items={[
+        { v: store.games.length ? bestScore(store.games) : '—', l: 'En iyi puan', c: 'gold' },
+        { v: store.games.length, l: 'Oyun', c: 'blue' },
+        { v: ds.streak, l: 'Günlük seri', c: 'green' },
+      ]} />
+      <button type="button" className="scene-card scene-daily" onClick={todayRec ? () => setTab('daily') : startDaily} data-testid="kp-tab-daily">
+        <i aria-hidden="true">#{dailyNumber(today)}</i>
+        <span><b>Günün futbolcusu</b><small>{todayRec
+          ? (todayRec.foundAt !== null ? `${todayRec.foundAt + 1}. kulüpte bildin · ${squares(todayRec)}` : 'Bugün bulamadın')
+          : 'Herkese aynı futbolcu, her gün yeni'}</small></span>
+        <em>{todayRec ? 'Sonuç' : 'Oyna'}</em>
+      </button>
+      <SceneSteps steps={[
+        'Futbolcunun kulüpleri tek tek açılır, en az bilinen önce.',
+        <>Her kulüpte <b>tek tahmin</b>. Yanlışsa sıradaki kulüp açılır.</>,
+        <>Puan: 1. kulüpte <b>5</b>, sonra 4 · 3 · 2 · 1.</>,
+      ]} />
+      <SceneSeg label="Zorluk" value={level} onChange={setLevel} testid={(l) => `kp-level-${l}`}
+        options={LEVELS.map((l) => ({ v: l, l: LEVEL_LABEL[l] }))} />
+      <p className="scene-note">
+        {level === 'mixed' ? `Karışık: ${MIXED_SPLIT.easy} kolay, ${MIXED_SPLIT.medium} orta, ${MIXED_SPLIT.hard} zor futbolcu.` : `${LEVEL_LABEL[level]} seviyeden ${GAME_SIZE} futbolcu (${CAREER_COUNTS[level].toLocaleString('tr-TR')} futbolcu arasından).`}
+      </p>
+      <div className="scene-links"><SceneLink onClick={() => setTab('rules')}>Kurallar ve kaynaklar</SceneLink></div>
+    </Scene>
   );
 }
 

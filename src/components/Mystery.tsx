@@ -4,6 +4,8 @@
  * Tasarım yalnızca tipografi, renk, kart ve soyut saha çizgilerinden oluşur.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { Scene, SceneButton, SceneLink, SceneName, SceneSeg, SceneStats, SceneSteps, SubPage } from './Scene';
+import { SceneArt } from './ModeArt';
 import { useEconomy } from '../contexts/EconomyContext';
 import { scoreOutcome } from '../lib/economy';
 import { confettiBurst, confettiParty, pulseClass, sfx } from '../lib/fx';
@@ -126,24 +128,15 @@ export function Mystery({ defaultName, onActiveChange }: { defaultName: string; 
     return <MysteryEnd end={end} store={store} online={online} onReplay={start}
       onBoard={() => { setTab('board'); setView('home'); }} onHome={() => { setTab('play'); setView('home'); }} />;
   }
-  return (
-    <div className="gf">
-      <div className="sk-tabs seg" role="tablist" aria-label="Gizemli Futbolcu bölümleri">
-        {([['play', 'Oyna'], ['board', 'Liderlik tablosu'], ['rules', 'Kurallar ve kaynaklar']] as [Tab, string][]).map(([t, l]) => (
-          <button key={t} role="tab" aria-selected={tab === t} className={tab === t ? 'on' : ''} onClick={() => setTab(t)}>{l}</button>
-        ))}
-      </div>
-      {tab === 'play' && <MysteryHome name={name} setName={setName} level={level} setLevel={setLevel} store={store} onStart={start} />}
-      {tab === 'board' && <MysteryBoard store={store} online={online} currentKey={playerKey(player)} />}
-      {tab === 'rules' && <MysteryRules />}
-    </div>
-  );
+  if (tab === 'board') return <SubPage title="Liderlik tablosu" tone="violet" onBack={() => setTab('play')}><MysteryBoard store={store} online={online} currentKey={playerKey(player)} /></SubPage>;
+  if (tab === 'rules') return <SubPage title="Kurallar ve kaynaklar" tone="violet" onBack={() => setTab('play')}><MysteryRules /></SubPage>;
+  return <MysteryHome name={name} setName={setName} level={level} setLevel={setLevel} store={store} onStart={start} onBoard={() => setTab('board')} onRules={() => setTab('rules')} />;
 }
 
 /* ------------------------------ Ana ekran ------------------------------ */
 
-function MysteryHome({ name, setName, level, setLevel, store, onStart }: {
-  name: string; setName: (s: string) => void; level: MysteryLevel; setLevel: (l: MysteryLevel) => void; store: MysteryStore; onStart: () => void;
+function MysteryHome({ name, setName, level, setLevel, store, onStart, onBoard, onRules }: {
+  name: string; setName: (s: string) => void; level: MysteryLevel; setLevel: (l: MysteryLevel) => void; store: MysteryStore; onStart: () => void; onBoard: () => void; onRules: () => void;
 }) {
   const counts = useMemo(() => ({
     easy: MYSTERY_PLAYERS.filter((p) => p.difficulty === 'easy').length,
@@ -159,66 +152,32 @@ function MysteryHome({ name, setName, level, setLevel, store, onStart }: {
   // Futbolcu havuzunu, kullanıcı bu ekrandayken arka planda hazırla (oyun başlarken bekleme olmasın).
   useEffect(() => { const t = setTimeout(() => getPool(), 400); return () => clearTimeout(t); }, []);
 
+  const last = myGames[0] ?? null; // en yeni oyun başta
   return (
-    <>
-      <section className="panel gf-hero">
-        <div className="gf-hero-text">
-          <p className="kicker">Yeni mod · 4 ipucu · 10 futbolcu</p>
-          <h1>Gizemli Futbolcu</h1>
-          <p className="lede">Kimliği gizli bir futbolcu, dört aşamalı ipucu. Ne kadar erken bilirsen o kadar çok puan: 1. ipucunda 4, son ipucunda 1 puan. Her ipucunda tek tahmin hakkın var.</p>
-          <ul className="facts">
-            <li><b>{MYSTERY_PLAYERS.length}</b> futbolcu</li>
-            <li><b>{MYSTERY_PLAYERS.length * CLUES}</b> kaynaklı ipucu</li>
-            <li><b>{MAX_SCORE}</b> en yüksek puan</li>
-          </ul>
-        </div>
-        <div className="gf-qmark" aria-hidden="true"><span>?</span></div>
-      </section>
-
-      <form className="panel setup" onSubmit={(e) => { e.preventDefault(); if (valid) onStart(); }}>
-        <div className="field">
-          <label htmlFor="gf-name">Kullanıcı adın (liderlik tablosunda görünür)</label>
-          <input id="gf-name" className="p1" value={name} maxLength={18} onChange={(e) => setName(e.target.value)} placeholder="ör. Eyüp" autoComplete="nickname" />
-          {known.length > 0 && (
-            <div className="chips sk-players" aria-label="Bu cihazdaki oyuncular">
-              {known.map((p) => <button type="button" key={p.key} className={`chip${p.key === pkey ? ' on' : ''}`} aria-pressed={p.key === pkey} onClick={() => setName(p.name)}>{p.name} <small className="muted">· {p.best}</small></button>)}
-            </div>
-          )}
-          {!valid && <span className="err">Kullanıcı adı en az 2 karakter olmalı.</span>}
-        </div>
-        <fieldset className="field">
-          <legend>Zorluk</legend>
-          <div className="seg gf-levels" role="radiogroup" aria-label="Zorluk">
-            {LEVELS.map((l) => (
-              <button type="button" key={l} role="radio" aria-checked={level === l} className={level === l ? 'on' : ''} onClick={() => setLevel(l)} data-testid={`level-${l}`}>
-                {LEVEL_LABEL[l]} <small>{counts[l]}</small>
-              </button>
-            ))}
-          </div>
-          <span className="hint">
-            {level === 'mixed'
-              ? `Karışık: her oyunda ${MIXED_SPLIT.easy} kolay, ${MIXED_SPLIT.medium} orta, ${MIXED_SPLIT.hard} zor futbolcu.`
-              : `${LEVEL_LABEL[level]} seviyede ${counts[level]} futbolcu var; her oyunda ${GAME_SIZE} tanesi gelir.`}
-            {' '}Aynı oyunda tekrar yok; son oyunlarında gördüğün futbolcular mümkün olduğunca gelmez.
-          </span>
-        </fieldset>
-        <div className="start-foot">
-          <p className="muted">{myGames.length ? <>Kişisel rekorun: <b>{best}/{MAX_SCORE}</b> · {myGames.length} oyun</> : 'İlk oyununu oyna, rekorunu kaydet.'}</p>
-          <button type="submit" className="btn primary big" disabled={!valid} data-testid="gf-start">Oyuna başla</button>
-        </div>
-      </form>
-
-      <section className="panel how">
-        <h2>Nasıl oynanır?</h2>
-        <ol>
-          <li>İlk ipucu açık gelir. Futbolcunun adını yaz ve <b>Tahmin Et</b>'e bas.</li>
-          <li>Her ipucu seviyesinde yalnızca <b>bir</b> tahmin hakkın var. Yanlışsa sıradaki ipucu kendiliğinden açılır.</li>
-          <li>Emin değilsen tahmin etmeden <b>Yeni İpucu Aç</b> ile ilerleyebilirsin.</li>
-          <li>Puan: 1. ipucu 4 · 2. ipucu 3 · 3. ipucu 2 · 4. ipucu 1 · bulunamazsa 0.</li>
-          <li>4. ipucundan sonra da bilemezsen futbolcunun kimliği ve kariyer bilgileri açıklanır.</li>
-        </ol>
-      </section>
-    </>
+    <Scene tone="violet" visual={<SceneArt id="gf" />} title="Gizemli Futbolcu" tagline="Dört ipucu, tek futbolcu. Erken bil, çok kazan." testid="scene-gf"
+      action={{ label: 'Liderlik', onClick: onBoard, testid: 'gf-board' }}
+      cta={<SceneButton onClick={() => { if (valid) onStart(); }} disabled={!valid} testid="gf-start">Oyuna başla</SceneButton>}>
+      <SceneStats items={[
+        { v: myGames.length ? best : '—', l: 'En iyi puan', c: 'violet' },
+        { v: myGames.length, l: 'Oyun', c: 'blue' },
+        { v: last ? `${last.correct}/${GAME_SIZE}` : '—', l: 'Son oyun', c: 'green' },
+      ]} />
+      <SceneName id="gf-name" value={name} onChange={setName} valid={valid}
+        known={known.map((p) => ({ key: p.key, name: p.name, best: p.best, on: p.key === pkey }))} />
+      <SceneSteps steps={[
+        'İlk ipucu açık gelir, futbolcunun adını yaz.',
+        <>Her ipucunda <b>tek tahmin</b> hakkın var. Yanlışsa yenisi açılır.</>,
+        <>Erken bilirsen çok puan: <b>4 · 3 · 2 · 1</b>.</>,
+      ]} />
+      <SceneSeg label="Zorluk" value={level} onChange={setLevel} testid={(l) => `level-${l}`}
+        options={LEVELS.map((l) => ({ v: l, l: LEVEL_LABEL[l] }))} />
+      <p className="scene-note">
+        {level === 'mixed'
+          ? `Karışık: ${MIXED_SPLIT.easy} kolay, ${MIXED_SPLIT.medium} orta, ${MIXED_SPLIT.hard} zor futbolcu.`
+          : `${LEVEL_LABEL[level]} seviyede ${counts[level]} futbolcu var; her oyunda ${GAME_SIZE} tanesi gelir.`}
+      </p>
+      <div className="scene-links"><SceneLink onClick={onRules}>Kurallar ve kaynaklar</SceneLink></div>
+    </Scene>
   );
 }
 
