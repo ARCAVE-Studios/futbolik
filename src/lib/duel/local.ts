@@ -41,7 +41,9 @@ export class LocalDuelSession implements DuelSession {
   private timer: ReturnType<typeof setInterval> | null = null;
 
   constructor(mode: DuelMode, names: [string, string], private world: DuelWorld, private clock: () => number = () => Date.now(), autoTick = true) {
-    this.state = newDuel(mode, names, clock());
+    // Aynı cihazda seçimler sırayla yapılır; ikinci oyuncuya ilkinin seçimi gösterilmez (bkz. engine.ts)
+    const now = clock();
+    this.state = newDuel(mode, names, now, (now % 2147483647) | 0, 'turns');
     if (autoTick) this.timer = setInterval(() => this.tick(), 200);
   }
 

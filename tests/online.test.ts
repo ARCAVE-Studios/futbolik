@@ -103,11 +103,10 @@ describe('çevrimiçi düello oturumu', () => {
   it('konuğun hamleleri ev sahibinde uygulanır; konuk başkası adına hamle yapamaz', () => {
     const { host, guest, ht, gt, bus } = setup();
     ht.connect(); gt.connect();
-    // 1. rauntta önce ev sahibi seçer: konuğun sırası gelmeden yaptığı seçim reddedilir
-    guest.send({ type: 'pick', seat: 0, value: 'A' }); bus.flush();
-    expect(host.getState().picks).toHaveLength(0);
+    // Seçimler aynı anda ve gizli: konuk "0. koltuk" diye seçse de kendi (1.) koltuğu sayılır
+    guest.send({ type: 'pick', seat: 0, value: 'B' }); bus.flush();
+    expect(host.getState().picks.map((p) => [p.by, p.value])).toEqual([[1, 'B']]);
     host.send({ type: 'pick', seat: 0, value: 'A' }); bus.flush();
-    guest.send({ type: 'pick', seat: 1, value: 'B' }); bus.flush();
     expect(host.getState().phase).toBe('guess');
     expect(guest.getState().phase).toBe('guess');
     expect(guest.getState().picks.map((p) => [p.by, p.value])).toEqual([[0, 'A'], [1, 'B']]);
@@ -131,10 +130,11 @@ describe('çevrimiçi düello oturumu', () => {
     expect(host.getState().round).toBe(2);
     expect(guest.getState().round).toBe(2);
     expect(host.getNet().ready).toEqual([false, false]);
-    // 2. rauntta önce konuk seçer; kimse seçmezse süre dolunca sistem seçer
+    // 2. rauntta kimse seçmezse süre dolunca sistem ikisi adına da seçer
     expect(host.getState().queue[0].seat).toBe(1);
     tick(PICK_MS + 400);
-    expect(host.getState().picks[0]).toMatchObject({ by: 1, auto: true });
+    expect(host.getState().phase).toBe('guess');
+    expect(host.getState().picks.map((p) => [p.by, p.auto])).toEqual([[1, true], [0, true]]);
   });
 
   it('rakip düşünce oyun durur, dönünce kalan süre korunur', () => {
@@ -251,12 +251,40 @@ describe('çevrimiçi düello oturumu', () => {
     const s = setup();
     s.ht.connect(); s.gt.connect();
     s.host.send({ type: 'pick', seat: 0, value: 'A' }); s.bus.flush();
+    s.guest.send({ type: 'pick', seat: 1, value: 'B' }); s.bus.flush();
     s.ht.close(); s.host.dispose();
     const ht2 = new MemTransport(s.bus, 'host-id');
     const host2 = new OnlineDuelSession({ role: 'host', code: 'ABCDE', mode: 'teams', selfName: 'Ali', transport: ht2, world: fake, version: 'v1', clock: () => s.clock.h, autoTick: false, storage: memStore() });
     ht2.connect();
-    expect(host2.getState().picks).toHaveLength(1);
-    expect(s.guest.getState().picks).toHaveLength(1);
+    expect(host2.getState().phase).toBe('guess');
+    expect(host2.getState().picks.map((p) => p.value)).toEqual(['A', 'B']);
+    expect(s.guest.getState().picks).toHaveLength(2);
+  });
+
+  it('seçim aşamasında ev sahibinin seçimi konuğa gönderilmez; ikisi de seçince birlikte açılır', () => {
+    const s = setup();
+    s.ht.connect(); s.gt.connect();
+    s.host.send({ type: 'pick', seat: 0, value: 'A' }); s.bus.flush();
+    const seen = s.guest.getState();
+    expect(seen.phase).toBe('pick');
+    expect(seen.picks).toEqual([{ kind: 'team', value: '', by: 0, auto: false, hidden: true }]);
+    expect(JSON.stringify(seen)).not.toContain('"A"');
+    s.guest.send({ type: 'pick', seat: 1, value: 'B' }); s.bus.flush();
+    expect(s.guest.getState().phase).toBe('guess');
+    expect(s.guest.getState().picks.map((p) => [p.by, p.value])).toEqual([[0, 'A'], [1, 'B']]);
+  });
+
+  it('kaydı olmayan ev sahibi konuğun durumunu devralırsa kendi gizli seçimini yeniden yapar', () => {
+    const s = setup();
+    s.ht.connect(); s.gt.connect();
+    s.host.send({ type: 'pick', seat: 0, value: 'A' }); s.bus.flush();
+    s.ht.close(); s.host.dispose();
+    const ht2 = new MemTransport(s.bus, 'host-id');
+    const host2 = new OnlineDuelSession({ role: 'host', code: 'ABCDE', mode: 'teams', selfName: 'Ali', transport: ht2, world: fake, version: 'v1', clock: () => s.clock.h, autoTick: false, storage: memStore() });
+    ht2.connect();
+    expect(host2.getState().phase).toBe('pick');
+    expect(host2.getState().picks).toHaveLength(0);
+    expect(host2.getState().queue.map((q) => q.seat)).toEqual([0, 1]);
   });
 
   it('rövanş iki oyuncu da isteyince başlar', () => {

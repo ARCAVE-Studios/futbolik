@@ -21,7 +21,7 @@
  * Taşıma katmanı (DuelTransport) soyuttur: gerçek oyunda Supabase Realtime kanalı (src/lib/duel/room.ts), testlerde
  * bellek içi sahte kanal.
  */
-import { newDuel, reduce, restartTimer, shiftDeadline, type DuelAction, type DuelIntent, type DuelMode, type DuelState, type DuelWorld, type Seat } from './engine';
+import { hidePicksFrom, newDuel, reduce, restartTimer, shiftDeadline, type DuelAction, type DuelIntent, type DuelMode, type DuelState, type DuelWorld, type Seat } from './engine';
 import type { DuelSession, OnlineControls } from './local';
 import { cleanAvatarId, cleanTeamId } from '../../data/profileOptions';
 import { NO_LOOK, cleanLook, type Look } from '../../data/shop';
@@ -86,7 +86,8 @@ export function normalizeRoomCode(raw: string | null | undefined): string | null
 
 /* ------------------------------ Protokol ------------------------------ */
 
-export const PROTOCOL = 1;
+/** 2: düello seçimleri gizli ve aynı anda (eski sürümle eşleşmesin) */
+export const PROTOCOL = 2;
 /** Rakip bu kadar süre geri dönmezse maç biter */
 export const RECONNECT_MS = 60_000;
 const TICK_MS = 200;
@@ -647,6 +648,8 @@ export function duelGame(mode: DuelMode, world: DuelWorld): OnlineGame<DuelState
     restartTimer,
     shiftDeadline,
     validate: validState,
+    // Ev sahibi 0. koltuk: seçim aşamasında kendi seçiminin değeri konuğa gönderilmez, yalnızca "seçti" bilgisi gider
+    publicView: (s) => hidePicksFrom(s, 1),
   };
 }
 
@@ -660,5 +663,6 @@ function validState(s: unknown): s is DuelState {
   const x = s as DuelState;
   return !!x && typeof x === 'object' && (x.mode === 'teams' || x.mode === 'teamNat') && Array.isArray(x.names) && Array.isArray(x.scores)
     && typeof x.rev === 'number' && typeof x.deadline === 'number' && typeof x.round === 'number' && Array.isArray(x.picks) && Array.isArray(x.queue)
+    && (x.pickStyle === 'together' || x.pickStyle === 'turns') && typeof x.pickTry === 'number'
     && ['pick', 'guess', 'result', 'over'].includes(x.phase) && validFreezeFields(x);
 }
