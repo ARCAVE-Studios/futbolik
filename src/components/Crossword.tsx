@@ -8,10 +8,10 @@ import { SceneArt } from './ModeArt';
 import { useEconomy } from '../contexts/EconomyContext';
 import { confettiBurst, confettiParty, pulseClass, sfx } from '../lib/fx';
 import {
-  TIERS, TIER_START, generateLevel, isSolved, isWordFilled, isWordSolved, levelSpec, normalizeKey, starsFor,
+  MAX_LEVEL, TIERS, TIER_START, generateLevel, isSolved, isWordFilled, isWordSolved, levelSpec, normalizeKey, starsFor,
   type ArrowDir, type CwPuzzle, type CwWord, type WordDir,
 } from '../lib/crossword';
-import { loadCw, recordLevel, saveProgress, totalStars, unlockedLevel, type CwStore } from '../data/crosswordStore';
+import { allDone, doneLevels, loadCw, recordLevel, saveProgress, totalStars, unlockedLevel, type CwStore } from '../data/crosswordStore';
 import { useJokers } from '../contexts/JokerContext';
 import { JokerIcon } from './Jokers';
 
@@ -32,7 +32,7 @@ export function Crossword({ onActiveChange }: { onActiveChange: (active: boolean
   useEffect(() => () => onActiveChange(false), [onActiveChange]);
   useEffect(() => { window.scrollTo({ top: 0 }); }, [view, level]);
 
-  const open = (n: number) => { if (n > unlocked) return; setLevel(n); setView('play'); sfx.start(); };
+  const open = (n: number) => { if (n > unlocked || n > MAX_LEVEL) return; setLevel(n); setView('play'); sfx.start(); };
 
   if (view === 'play' && level !== null) {
     return <Level key={level} level={level} onStore={setStore} onMap={() => { setStore(loadCw()); setView('map'); }} onNext={() => open(level + 1)} />;
@@ -43,32 +43,35 @@ export function Crossword({ onActiveChange }: { onActiveChange: (active: boolean
 // ——— Seviye haritası ———
 
 function LevelMap({ store, unlocked, onOpen }: { store: CwStore; unlocked: number; onOpen: (n: number) => void }) {
-  const done = Object.keys(store.done).length;
+  const done = doneLevels(store).length;
   const stars = totalStars(store);
+  const finished = allDone(store);
   const resume = store.cur && store.cur.level === unlocked ? store.cur : null;
-  const lastTier = TIERS.length - 1;
+  // Hepsi bittiyse: 3 yıldızı olmayan ilk seviye (yoksa 1)
+  const replay = finished ? (doneLevels(store).sort((a, b) => a - b).find((n) => store.done[n].stars < 3) ?? 1) : unlocked;
   const tiers = TIERS.map((name, t) => {
     const from = TIER_START[t];
-    const to = t < lastTier ? TIER_START[t + 1] - 1 : Math.max(from + 11, Math.ceil((unlocked + 6) / 6) * 6);
+    const to = TIER_START[t + 1] - 1;
     return { name, t, from, to, spec: levelSpec(from) };
   });
   const jokers = useJokers();
   const cur = tiers.find((x) => unlocked >= x.from && unlocked <= x.to) || tiers[0];
   return (
     <Scene tone="teal" visual={<SceneArt id="cw" />} title="Çengel Bulmaca" tagline="Futbol kelimeleriyle seviye seviye bulmaca." testid="scene-cw"
-      cta={<SceneButton onClick={() => onOpen(unlocked)} testid="cw-continue">{resume ? `${unlocked}. seviyeye devam et` : done ? `${unlocked}. seviyeyi oyna` : '1. seviye ile başla'}</SceneButton>}>
+      cta={<SceneButton onClick={() => onOpen(replay)} testid="cw-continue">
+        {finished ? (store.done[replay].stars < 3 ? `${replay}. seviyede 3 yıldız topla` : 'Baştan oyna') : resume ? `${unlocked}. seviyeye devam et` : done ? `${unlocked}. seviyeyi oyna` : '1. seviye ile başla'}
+      </SceneButton>}>
       <SceneStats items={[
-        { v: done, l: 'Seviye tamam', c: 'green' },
+        { v: `${done}/${MAX_LEVEL}`, l: 'Bulmaca', c: 'green' },
         { v: stars, l: 'Yıldız', c: 'gold' },
         { v: jokers.ready ? jokers.counts.letter : '—', l: 'Harf Aç', c: 'blue' },
       ]} />
       {tiers.map(({ name, t, from, to, spec }) => {
-        if (from > unlocked + 12 && t > 0) return null;
         return (
           <section key={t} className={`cw-tier${from > unlocked ? ' locked' : ''}${t === cur.t ? ' cur' : ''}`}>
             <div className="cw-tier-head">
               <h2>{name}</h2>
-              <span className="cw-tier-meta">Seviye {from}{t < lastTier ? `–${to}` : '+'} · {spec.rows}×{spec.cols}</span>
+              <span className="cw-tier-meta">Seviye {from}–{to} · {spec.cols}×{spec.rows}</span>
             </div>
             <ol className="cw-levels">
               {Array.from({ length: to - from + 1 }, (_, i) => from + i).map((n) => {
@@ -411,7 +414,9 @@ function Level({ level, onStore, onMap, onNext }: { level: number; onStore: (s: 
           <p className="muted">Süre {fmtTime(win.ms)} · {win.hints ? `${win.hints} harf açıldı` : 'Hiç harf açmadan!'}{win.improved ? ' · Rekorunu geliştirdin' : ''}</p>
           {win.stars < 3 && <p className="hint">Harf açmadan bitirirsen 3 yıldız alırsın. Seviyeyi haritadan tekrar oynayabilirsin.</p>}
           <div className="row center wrap">
-            <button type="button" className="btn primary big" onClick={onNext} data-testid="cw-next">Seviye {win.level + 1} →</button>
+            {win.level < MAX_LEVEL
+              ? <button type="button" className="btn primary big" onClick={onNext} data-testid="cw-next">Seviye {win.level + 1} →</button>
+              : <p className="cw-final" data-testid="cw-final">🏆 {MAX_LEVEL} bulmacanın hepsini bitirdin!</p>}
             <button type="button" className="btn ghost" onClick={onMap}>Seviye haritası</button>
           </div>
           <details className="cw-answers">

@@ -8,17 +8,22 @@
  *  - rightDown → cevap sağdaki hücreden başlar, aşağı gider (kırık ok)
  *  - downRight → cevap alttaki hücreden başlar, sağa gider (kırık ok)
  *
+ * 60 sabit seviye vardır. Bulmacalar oyunda üretilmez: tools/crossword/build-levels.ts aşağıdaki algoritmayla
+ * hepsini sırayla üretir (önceki seviyelerde çıkan kelimeleri cezalandırarak) ve src/data/crosswordLevels.ts'e yazar.
+ * Kademe ilerledikçe ızgara büyür (7×7 → 10 sütun × 13 satır), kelime sayısı ve zor kelime oranı artar.
+ *
  * Algoritma (açgözlü yerleştirme + birçok deneme):
  *  1. Seviyenin zorluk ağırlıklarına göre bankadan kelimeler çekilir.
  *  2. İlk kelime serbestçe yerleşir; sonraki her kelime en az bir harfte mevcut kelimelerle kesişmek zorundadır.
  *  3. Her adayda yerleşim geçerliliği denetlenir: harfler çakışmamalı, kelimenin başında bir ipucu hücresi
  *     bulunabilmeli ve ızgaradaki her yatay/dikey harf dizisi (2+ harf) tam olarak bir yerleşik kelime olmalı
  *     (yani kazara anlamsız kelime oluşmaz).
- *  4. En çok kesişen, en uzun yerleşim seçilir. Kelime bulunamayınca deneme biter.
- *  5. Aynı seviye için onlarca deneme yapılır, ızgarayı en dolu kullanan seçilir.
- * Üretim seviye numarasından türetilen tohumla yapılır: aynı seviye herkes için ve her açılışta aynı bulmacadır.
+ *  4. En çok kesişen yerleşim seçilir (daha sık örgü, daha çok kelime). Kelime bulunamayınca deneme biter.
+ *  5. Aynı seviye için onlarca deneme yapılır, ızgarayı en dolu ve en çok kelimeyle kullanan seçilir.
+ * Üretim seviye numarasından türetilen tohumla yapılır: aynı seviye herkes için aynı bulmacadır.
  */
 import { CROSSWORD_BANK, CROSSWORD_BANK_VERSION, type CwDifficulty, type CwEntry } from '../data/crosswordBank';
+import { CW_LEVELS } from '../data/crosswordLevels';
 
 export type ArrowDir = 'right' | 'down' | 'rightDown' | 'downRight';
 export type WordDir = 'across' | 'down';
@@ -51,21 +56,27 @@ export interface CwPuzzle {
 
 // ——— Seviyeler ———
 
+/** Bulmaca sayısı: 60 sabit seviye. Bulmacalar önceden üretilip src/data/crosswordLevels.ts'e yazılır. */
+export const MAX_LEVEL = 60;
+
+/** rows = yükseklik, cols = genişlik. Telefonda okunabilsin diye genişlik en çok 10; büyüme aşağı doğru. */
 export interface LevelSpec { rows: number; cols: number; weights: [number, number, number]; tier: number }
 export const TIERS = ['Isınma Turu', 'Amatör Lig', '1. Lig', 'Süper Lig', 'Avrupa Kupaları', 'Dünya Kupası'] as const;
-/** Her kademenin ilk seviyesi */
-export const TIER_START = [1, 6, 13, 26, 41, 61];
+/** Her kademenin ilk seviyesi (son eleman: MAX_LEVEL + 1) */
+export const TIER_START = [1, 9, 19, 31, 43, 53, MAX_LEVEL + 1];
+
+const TIER_SPECS: Omit<LevelSpec, 'tier'>[] = [
+  { rows: 7, cols: 7, weights: [1, 0, 0] },
+  { rows: 8, cols: 8, weights: [0.8, 0.2, 0] },
+  { rows: 10, cols: 8, weights: [0.55, 0.4, 0.05] },
+  { rows: 11, cols: 9, weights: [0.35, 0.5, 0.15] },
+  { rows: 12, cols: 10, weights: [0.2, 0.5, 0.3] },
+  { rows: 13, cols: 10, weights: [0.1, 0.45, 0.45] },
+];
 
 export function levelSpec(level: number): LevelSpec {
-  const tier = TIER_START.reduce((t, s, i) => (level >= s ? i : t), 0);
-  switch (tier) {
-    case 0: return { rows: 7, cols: 7, weights: [1, 0, 0], tier };
-    case 1: return { rows: 7, cols: 7, weights: [0.8, 0.2, 0], tier };
-    case 2: return { rows: 8, cols: 8, weights: [0.6, 0.35, 0.05], tier };
-    case 3: return { rows: 8, cols: 8, weights: [0.45, 0.45, 0.1], tier };
-    case 4: return { rows: 9, cols: 9, weights: [0.35, 0.45, 0.2], tier };
-    default: return { rows: 9, cols: 9, weights: [0.25, 0.45, 0.3], tier };
-  }
+  const tier = Math.min(TIER_SPECS.length - 1, TIER_START.reduce((t, s, i) => (level >= s ? i : t), 0));
+  return { ...TIER_SPECS[tier], tier };
 }
 
 export const tierOf = (level: number) => levelSpec(level).tier;
@@ -99,8 +110,11 @@ class Board {
   placed: Placed[] = [];
   /** `${dir}:${ilk hücre}:${uzunluk}` → kelime var */
   keys = new Set<string>();
+  /** Hücrede hangi yönde kelime var (1 yatay, 2 dikey): aynı yönde iki kelime üst üste binmesin (KALE + KALECİ) */
+  occ: number[];
   constructor(readonly rows: number, readonly cols: number) {
     this.letters = new Array(rows * cols).fill('');
+    this.occ = new Array(rows * cols).fill(0);
     this.clueSlots = new Array(rows * cols).fill(0);
   }
   idx = (r: number, c: number) => r * this.cols + c;
@@ -145,6 +159,7 @@ function tryPlace(b: Board, word: string, r0: number, c0: number, dir: WordDir, 
   for (let i = 0; i < n; i++) {
     const cell = b.idx(r0 + dr * i, c0 + dc * i);
     if (b.clueSlots[cell] > 0) return null;
+    if (b.occ[cell] & (dir === 'across' ? 1 : 2)) return null;
     const cur = b.letters[cell];
     if (cur !== '') { if (cur !== word[i]) return null; crossings++; }
     cells.push(cell);
@@ -182,7 +197,7 @@ function tryPlace(b: Board, word: string, r0: number, c0: number, dir: WordDir, 
 }
 
 function commit(b: Board, entry: CwEntry, cand: Candidate) {
-  cand.cells.forEach((c, i) => { b.letters[c] = entry.answer[i]; });
+  cand.cells.forEach((c, i) => { b.letters[c] = entry.answer[i]; b.occ[c] |= cand.dir === 'across' ? 1 : 2; });
   b.clueSlots[cand.clueCell]++;
   b.keys.add(`${cand.dir}:${cand.cells[0]}:${entry.answer.length}`);
   b.placed.push({ entry, ...cand });
@@ -196,7 +211,7 @@ function weightedOrder<T>(items: T[], weight: (t: T) => number, rng: () => numbe
     .map((x) => x.t);
 }
 
-function attempt(rows: number, cols: number, pool: CwEntry[], weight: (e: CwEntry) => number, rng: () => number): Board {
+function attempt(rows: number, cols: number, pool: CwEntry[], weight: (e: CwEntry) => number, rng: () => number, candidates: number): Board {
   const b = new Board(rows, cols);
   const used = new Set<string>();
   const maxLen = Math.max(rows, cols) - 1;
@@ -215,7 +230,7 @@ function attempt(rows: number, cols: number, pool: CwEntry[], weight: (e: CwEntr
 
   let stale = 0;
   while (stale < 3) {
-    const order = weightedOrder(fits.filter((e) => !used.has(e.answer)), weight, rng).slice(0, 70);
+    const order = weightedOrder(fits.filter((e) => !used.has(e.answer)), weight, rng).slice(0, candidates);
     let best: { e: CwEntry; cand: Candidate; score: number } | null = null;
     const letterCells: number[] = [];
     b.letters.forEach((l, i) => { if (l) letterCells.push(i); });
@@ -232,7 +247,7 @@ function attempt(rows: number, cols: number, pool: CwEntry[], weight: (e: CwEntr
             const cand = tryPlace(b, w, r0, c0, dir, true);
             if (!cand) continue;
             const straight = cand.arrow === 'right' || cand.arrow === 'down' ? 1 : 0;
-            const score = cand.crossings * 6 + w.length * 1.2 + straight * 1.5 + weight(e) * 2 + rng() * 3;
+            const score = cand.crossings * 10 + straight * 1.5 + weight(e) * 2 + rng() * 3;
             if (!best || score > best.score) best = { e, cand, score };
           }
         }
@@ -254,50 +269,112 @@ function boardScore(b: Board): number {
   for (let i = 0; i < total; i++) { if (b.letters[i]) letters++; if (b.clueSlots[i]) clues++; }
   for (const v of count.values()) if (v > 1) crossings++;
   const used = (letters + clues) / total;
-  return used * 100 + crossings * 1.5 + b.placed.length;
+  return used * 100 + crossings * 1.5 + b.placed.length * 4;
 }
 
-export interface GenerateOptions { attempts?: number; bank?: CwEntry[] }
+export interface GenerateOptions {
+  attempts?: number;
+  /** Her adımda denenecek en çok aday kelime */
+  candidates?: number;
+  bank?: CwEntry[];
+  /** Kelime ağırlığı (varsayılan: seviyenin zorluk ağırlığı). 0 = kullanılmaz. */
+  weight?: (e: CwEntry) => number;
+  /** Izgara puanına eklenecek değer (ör. tekrar eden kelimeler için ceza) */
+  extraScore?: (words: CwEntry[]) => number;
+  /** Kelimenin ipucunu seçer (varsayılan: rastgele) */
+  pickClue?: (e: CwEntry, rng: () => number) => number;
+}
 
-/** Seviyenin bulmacasını üretir (aynı seviye + aynı banka = her zaman aynı bulmaca). */
-export function generateLevel(level: number, opts: GenerateOptions = {}): CwPuzzle {
+/**
+ * Seviyenin bulmacasını algoritmayla üretir (aynı seviye + aynı seçenekler = aynı bulmaca).
+ * Oyunda kullanılmaz: tools/crossword/build-levels.ts bununla 60 bulmacayı üretip dosyaya yazar.
+ */
+export function generatePuzzle(level: number, opts: GenerateOptions = {}): CwPuzzle {
   const spec = levelSpec(level);
   const bank = opts.bank || CROSSWORD_BANK;
   const rng = mulberry32(hashStr(`cengel:${CROSSWORD_BANK_VERSION}:${level}`));
-  const weight = (e: CwEntry) => spec.weights[e.difficulty - 1];
+  const tierWeight = (e: CwEntry) => spec.weights[e.difficulty - 1];
+  const weight = opts.weight ? (e: CwEntry) => (tierWeight(e) > 0 ? opts.weight!(e) : 0) : tierWeight;
   const pool = bank.filter((e) => weight(e) > 0 && e.answer.length >= 3);
   const attempts = opts.attempts ?? 60;
   let best: Board | null = null;
-  let bestScore = -1;
+  let bestScore = -Infinity;
   for (let a = 0; a < attempts; a++) {
-    const b = attempt(spec.rows, spec.cols, pool, weight, rng);
-    const s = boardScore(b);
+    const b = attempt(spec.rows, spec.cols, pool, weight, rng, opts.candidates ?? 70);
+    const s = boardScore(b) + (opts.extraScore ? opts.extraScore(b.placed.map((p) => p.entry)) : 0);
     if (s > bestScore) { best = b; bestScore = s; }
   }
-  return finalize(level, best as Board, rng);
+  return finalize(level, best as Board, rng, opts.pickClue);
 }
 
-function finalize(level: number, b: Board, rng: () => number): CwPuzzle {
+function finalize(level: number, b: Board, rng: () => number, pickClue?: GenerateOptions['pickClue']): CwPuzzle {
   const order = [...b.placed].sort((x, y) => x.clueCell - y.clueCell || x.cells[0] - y.cells[0]);
-  const words: CwWord[] = order.map((p, id) => ({
-    id,
-    answer: p.entry.answer,
-    display: p.entry.display,
-    clue: p.entry.clues[Math.floor(rng() * p.entry.clues.length)],
-    difficulty: p.entry.difficulty,
-    dir: p.dir,
-    cells: p.cells,
-    clueCell: p.clueCell,
-    arrow: p.arrow,
-  }));
+  return assemble(level, b.rows, b.cols, order.map((p) => ({
+    entry: p.entry,
+    clueIdx: pickClue ? pickClue(p.entry, rng) : Math.floor(rng() * p.entry.clues.length),
+    dir: p.dir, start: p.cells[0], clueCell: p.clueCell, arrow: p.arrow,
+  })));
+}
+
+interface WordSpec { entry: CwEntry; clueIdx: number; dir: WordDir; start: number; clueCell: number; arrow: ArrowDir }
+
+function assemble(level: number, rows: number, cols: number, specs: WordSpec[]): CwPuzzle {
+  const solution: (string | null)[] = new Array(rows * cols).fill(null);
+  const words: CwWord[] = specs.map((s, id) => {
+    const step = s.dir === 'across' ? 1 : cols;
+    const cells = [...s.entry.answer].map((_, i) => s.start + i * step);
+    cells.forEach((c, i) => { solution[c] = s.entry.answer[i]; });
+    return {
+      id, answer: s.entry.answer, display: s.entry.display, clue: s.entry.clues[s.clueIdx], difficulty: s.entry.difficulty,
+      dir: s.dir, cells, clueCell: s.clueCell, arrow: s.arrow,
+    };
+  });
   const clueCells: Record<number, number[]> = {};
   for (const w of words) (clueCells[w.clueCell] ||= []).push(w.id);
   // Bir hücrede iki ipucu varsa: sağa giden üstte, aşağı giden altta (gazete düzeni)
   const rank = (a: ArrowDir) => (a === 'right' || a === 'rightDown' ? 0 : 1);
   for (const k of Object.keys(clueCells)) clueCells[+k].sort((x, y) => rank(words[x].arrow) - rank(words[y].arrow));
-  const solution = b.letters.map((l) => (l ? l : null));
   const sig = `${CROSSWORD_BANK_VERSION}:${level}:${hashStr(words.map((w) => `${w.answer}@${w.cells[0]}${w.dir[0]}`).join('|')).toString(36)}`;
-  return { level, rows: b.rows, cols: b.cols, solution, clueCells, words, sig };
+  return { level, rows, cols, solution, clueCells, words, sig };
+}
+
+// ——— Hazır 60 bulmaca ———
+
+const ARROW_CODE: Record<ArrowDir, string> = { right: 'r', down: 'd', rightDown: 'R', downRight: 'D' };
+const CODE_ARROW: Record<string, ArrowDir> = { r: 'right', d: 'down', R: 'rightDown', D: 'downRight' };
+
+/**
+ * Bulmacayı kısa metne çevirir: "satır×sütun|CEVAP.ipucuNo.yön.başlangıç.ipucuHücresi.ok|…"
+ * (yön a = yatay, d = dikey; ok r/d düz, R/D kırık)
+ */
+export function encodePuzzle(p: CwPuzzle): string {
+  const ws = p.words.map((w) => {
+    const e = BANK_BY_ANSWER.get(w.answer)!;
+    return [w.answer, e.clues.indexOf(w.clue), w.dir === 'across' ? 'a' : 'd', w.cells[0], w.clueCell, ARROW_CODE[w.arrow]].join('.');
+  });
+  return `${p.rows}x${p.cols}|${ws.join('|')}`;
+}
+
+export function decodePuzzle(level: number, code: string): CwPuzzle {
+  const [size, ...ws] = code.split('|');
+  const [rows, cols] = size.split('x').map(Number);
+  return assemble(level, rows, cols, ws.map((s) => {
+    const [answer, clueIdx, dir, start, clueCell, arrow] = s.split('.');
+    const entry = BANK_BY_ANSWER.get(answer);
+    if (!entry) throw new Error(`Çengel: bankada olmayan kelime ${answer}`);
+    return { entry, clueIdx: +clueIdx, dir: dir === 'a' ? 'across' : 'down', start: +start, clueCell: +clueCell, arrow: CODE_ARROW[arrow] };
+  }));
+}
+
+const BANK_BY_ANSWER = new Map(CROSSWORD_BANK.map((e) => [e.answer, e]));
+const levelCache = new Map<number, CwPuzzle>();
+
+/** Seviyenin hazır bulmacası (1…MAX_LEVEL). */
+export function generateLevel(level: number): CwPuzzle {
+  const n = Math.min(Math.max(1, Math.floor(level)), CW_LEVELS.length);
+  let p = levelCache.get(n);
+  if (!p) { p = decodePuzzle(n, CW_LEVELS[n - 1]); levelCache.set(n, p); }
+  return p;
 }
 
 // ——— Oyun yardımcıları ———

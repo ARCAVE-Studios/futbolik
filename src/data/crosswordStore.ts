@@ -3,6 +3,8 @@
  * - done: tamamlanan seviyeler (yıldız, kullanılan harf ipucu, süre)
  * - cur: yarım kalan bulmaca (imzası tutmazsa, yani bulmaca değiştiyse yok sayılır)
  */
+import { MAX_LEVEL } from '../lib/crossword';
+
 const KEY = 'fsg.cengel.v1';
 
 export interface CwLevelRec { stars: 1 | 2 | 3; hints: number; ms: number; at: string }
@@ -28,12 +30,18 @@ function save(s: CwStore): CwStore {
   return s;
 }
 
-/** Açık olan en yüksek seviye: tamamlanan en yüksek seviyenin bir fazlası */
+/** Açık olan en yüksek seviye: tamamlanan en yüksek seviyenin bir fazlası (en çok MAX_LEVEL) */
 export function unlockedLevel(s: CwStore): number {
-  return Object.keys(s.done).reduce((m, k) => Math.max(m, +k), 0) + 1;
+  return Math.min(MAX_LEVEL, Object.keys(s.done).reduce((m, k) => Math.max(m, +k), 0) + 1);
 }
 
-export const totalStars = (s: CwStore) => Object.values(s.done).reduce((t, r) => t + r.stars, 0);
+/** Tamamlanan seviyeler (eski sürümden kalan 60 üstü kayıtlar sayılmaz) */
+export const doneLevels = (s: CwStore) => Object.keys(s.done).map(Number).filter((n) => n >= 1 && n <= MAX_LEVEL);
+
+export const totalStars = (s: CwStore) => doneLevels(s).reduce((t, n) => t + s.done[n].stars, 0);
+
+/** 60 seviyenin hepsi bitti mi */
+export const allDone = (s: CwStore) => doneLevels(s).length >= MAX_LEVEL;
 
 export function saveProgress(p: CwProgress | null): CwStore {
   return save({ ...loadCw(), cur: p });
