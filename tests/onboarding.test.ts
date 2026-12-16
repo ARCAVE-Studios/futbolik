@@ -1,10 +1,11 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { ONBOARDING_KEY, SLIDES, completeOnboarding, resetOnboardingDecision, shouldShowOnboarding, slidesFor, swipeTarget } from '../src/lib/onboarding';
+import { ONBOARDING_KEY, SLIDES, accountOnboarding, completeOnboarding, hasStoredSession, rememberAccountSeen, resetOnboardingDecision, resetOnboardingPage, shouldShowOnboarding, slidesFor, swipeTarget } from '../src/lib/onboarding';
 
 const mem = new Map<string, string>();
 beforeEach(() => {
   mem.clear();
   resetOnboardingDecision();
+  resetOnboardingPage();
   (globalThis as unknown as { localStorage: Storage }).localStorage = {
     getItem: (k: string) => mem.get(k) ?? null, setItem: (k: string, v: string) => void mem.set(k, v), removeItem: (k: string) => void mem.delete(k),
     clear: () => mem.clear(), key: (i: number) => [...mem.keys()][i] ?? null, get length() { return mem.size; },
@@ -72,5 +73,45 @@ describe('kaydırma', () => {
     expect(swipeTarget(2, 8, -30, 400, 600)).toBe(2);
     expect(swipeTarget(0, 8, 200, 400, 300)).toBe(0);
     expect(swipeTarget(7, 8, -200, 400, 300)).toBe(7);
+  });
+});
+
+describe('hesap başına bir kez', () => {
+  it('hesap gördüyse hiçbir cihazda gösterilmez', () => {
+    expect(accountOnboarding('u1', 'yes')).toBe('none');
+  });
+  it('bu cihazda tanıtımı daha önce görmüş eski kullanıcı giriş yapınca hesabı görmediyse gösterilir', () => {
+    mem.set(ONBOARDING_KEY, JSON.stringify({ done: true, how: 'finish', at: '2026-12-15T10:00:00Z' }));
+    expect(accountOnboarding('u1', 'no', '2025-01-01T00:00:00Z')).toBe('show');
+    mem.set(ONBOARDING_KEY, JSON.stringify({ done: true }));
+    expect(accountOnboarding('u1', 'no', '2025-01-01T00:00:00Z')).toBe('show');
+  });
+  it('tanıtımı görüp sonra kayıt olan hesaba yeniden gösterilmez, yalnızca işaretlenir', () => {
+    mem.set(ONBOARDING_KEY, JSON.stringify({ done: true, how: 'skip', at: '2026-12-15T10:00:00Z' }));
+    expect(accountOnboarding('u1', 'no', '2026-12-15T10:05:00Z')).toBe('mark');
+  });
+  it('bu sayfada misafir olarak bitirip giriş yapan hesap işaretlenir', () => {
+    expect(shouldShowOnboarding()).toBe(true);
+    completeOnboarding('finish');
+    expect(accountOnboarding('u1', 'no', '2020-01-01T00:00:00Z')).toBe('mark');
+  });
+  it('giriş yapmışken bitirilen hesap cihazda hatırlanır (sunucuya ulaşılamasa da tekrar çıkmaz)', () => {
+    completeOnboarding('finish', 'u1');
+    resetOnboardingPage();
+    expect(accountOnboarding('u1', 'off')).toBe('none');
+    expect(accountOnboarding('u1', 'no')).toBe('mark');
+    expect(accountOnboarding('u2', 'off', '2020-01-01T00:00:00Z')).toBe('show');
+  });
+  it('sunucuda görmüş hesap cihazı da "gördü" yapar', () => {
+    expect(shouldShowOnboarding()).toBe(true);
+    rememberAccountSeen('u1');
+    resetOnboardingDecision();
+    expect(shouldShowOnboarding()).toBe(false);
+    expect(JSON.parse(mem.get(ONBOARDING_KEY)!).accounts).toEqual(['u1']);
+  });
+  it('kayıtlı oturum algılanır', () => {
+    expect(hasStoredSession()).toBe(false);
+    mem.set('fsg.auth.v1', '{}');
+    expect(hasStoredSession()).toBe(true);
   });
 });

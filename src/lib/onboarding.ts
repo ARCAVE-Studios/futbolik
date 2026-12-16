@@ -1,6 +1,9 @@
 /**
- * İlk açılış tanıtımı: uygulamayı yeni indiren kişiye oyun modlarını kaydırmalı kartlarla tanıtır.
- * Yalnızca bir kez gösterilir; bitirince ya da "Geç" deyince bir daha açılmaz.
+ * Oyun modları tanıtımı: oyun modlarını kaydırmalı kartlarla tanıtır.
+ * - Giriş yapmamış oyuncu: cihaz başına bir kez (yeni kurulumda), kayıt bu cihazda tutulur.
+ * - Giriş yapmış oyuncu: hesap başına bir kez, hangi cihazda olursa olsun (sunucuda profiles.intro_seen_at,
+ *   supabase/migrations/009_intro_seen.sql). Sunucuya ulaşılamazsa bu cihazdaki hesap listesine bakılır.
+ * Bitirince ya da "Geç" deyince bir daha açılmaz.
  */
 import type { ModeId } from '../components/ModeArt';
 
@@ -62,7 +65,11 @@ export function slidesFor(online: boolean): OnbSlide[] {
   return SLIDES.filter((s) => online || !s.onlineOnly);
 }
 
-interface OnbState { done: boolean; how?: 'finish' | 'skip'; at?: string }
+interface OnbState {
+  done: boolean; how?: 'finish' | 'skip'; at?: string;
+  /** Bu cihazda tanıtımı görmüş hesaplar (sunucu kaydı düşerse ya da sunucuda sütun yoksa yedek) */
+  accounts?: string[];
+}
 
 function read(): OnbState | null {
   try {
@@ -111,10 +118,59 @@ function decide(): boolean {
   return true;
 }
 
-export function completeOnboarding(how: 'finish' | 'skip') {
+/** Bu sayfa açıkken (henüz giriş yapmadan) tanıtım bitirildi mi? */
+let seenThisPage = false;
+
+/** Tanıtım bitti. Giriş yapmış oyuncuysa hesap kimliği de verilir (cihazdaki hesap listesine eklenir). */
+export function completeOnboarding(how: 'finish' | 'skip', uid?: string | null) {
   decided = false;
-  write({ done: true, how, at: new Date().toISOString() });
+  if (!uid) seenThisPage = true;
+  const prev = read();
+  write({ done: true, how, at: new Date().toISOString(), accounts: addAccount(prev?.accounts, uid) });
 }
+
+function addAccount(list: string[] | undefined, uid?: string | null): string[] | undefined {
+  const l = Array.isArray(list) ? list.filter((x) => typeof x === 'string') : [];
+  if (uid && !l.includes(uid)) l.push(uid);
+  return l.length ? l.slice(-20) : undefined;
+}
+
+/** Hesabı bu cihazda "tanıtımı gördü" diye işaretler (sunucuya da yazılır; bu yalnızca yedek). */
+export function rememberAccountSeen(uid: string) {
+  const prev = read();
+  decided = false;
+  write({ ...prev, done: true, accounts: addAccount(prev?.accounts, uid) });
+}
+
+/** Açılışta cihazda kayıtlı bir oturum var mı? Varsa karar, hesap bilgisi gelince verilir. */
+export function hasStoredSession(): boolean {
+  try { return !!localStorage.getItem('fsg.auth.v1'); } catch { return false; }
+}
+
+/** Sunucudaki hesap kaydı: yes = gördü, no = görmedi, off = okunamadı (sütun yok / bağlantı yok) */
+export type AccountIntro = 'yes' | 'no' | 'off';
+
+/**
+ * Giriş yapmış hesap için karar:
+ * - show: tanıtımı göster.
+ * - mark: göstermeden "gördü" diye işaretle (aynı kişi az önce bu cihazda gördü).
+ * - none: bir şey yapma.
+ */
+export function accountOnboarding(uid: string, server: AccountIntro, createdAt?: string | null): 'show' | 'mark' | 'none' {
+  if (server === 'yes') return 'none';
+  const s = read();
+  if (s?.accounts?.includes(uid)) return server === 'no' ? 'mark' : 'none';
+  // Giriş yapmadan önce bu sayfada tanıtımı bitirdi: aynı kişi, tekrar gösterme
+  if (seenThisPage) return 'mark';
+  // Hesap, bu cihazda tanıtım görüldükten sonra açıldı (tanıtımı gördü, sonra kayıt oldu)
+  const seenAt = s?.done && s.at ? Date.parse(s.at) : NaN;
+  const created = createdAt ? Date.parse(createdAt) : NaN;
+  if (Number.isFinite(seenAt) && Number.isFinite(created) && created >= seenAt) return 'mark';
+  return 'show';
+}
+
+/** Yalnızca testler için. */
+export function resetOnboardingPage() { seenThisPage = false; decided = null; }
 
 /** Kaydırma hareketinin sonunda hangi karta geçilir? Kısa ama hızlı bir fiske de sayılır. */
 export function swipeTarget(index: number, count: number, dx: number, width: number, ms: number): number {
