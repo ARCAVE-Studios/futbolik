@@ -19,7 +19,7 @@ function Art({ s }: { s: OnbSlide }) {
   return <SceneArt id={s.id} />;
 }
 
-export function Onboarding({ online, onDone }: { online: boolean; onDone: () => void }) {
+export function Onboarding({ online, uid, onDone }: { online: boolean; uid?: string | null; onDone: () => void }) {
   const slides = slidesFor(online);
   const [i, setI] = useState(0);
   const [dx, setDx] = useState(0);
@@ -27,7 +27,7 @@ export function Onboarding({ online, onDone }: { online: boolean; onDone: () => 
   const viewport = useRef<HTMLDivElement>(null);
   const last = i === slides.length - 1;
 
-  const finish = (how: 'finish' | 'skip') => { completeOnboarding(how); onDone(); };
+  const finish = (how: 'finish' | 'skip') => { completeOnboarding(how, uid); onDone(); };
   const go = (n: number) => setI(Math.min(slides.length - 1, Math.max(0, n)));
 
   // Alttaki sayfa kaymasın

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { GameSettings, Question, RoundResult, GameRecord } from './types';
 import { CATEGORIES, DIFFICULTIES } from './types';
 import { loadQuestions, saveQuestions, resetQuestions, loadHistory, addHistory, clearHistory } from './data/repository';
@@ -11,7 +11,7 @@ import { Scoreboard, ConfirmDialog, SoundToggle } from './components/common';
 import { AuthDialog } from './components/AuthDialog';
 import { ProfileSetup } from './components/ProfileSetup';
 import { Onboarding } from './components/Onboarding';
-import { shouldShowOnboarding } from './lib/onboarding';
+import { accountOnboarding, hasStoredSession, rememberAccountSeen, shouldShowOnboarding } from './lib/onboarding';
 import { DailyJokerDialog } from './components/Jokers';
 import { RewardToasts, Shop } from './components/Shop';
 import { AppHeader, HomeScreen, ProfileScreen, TabBar, type Tab } from './components/Home';
@@ -72,8 +72,9 @@ export default function App() {
   // Davet bağlantısı (?oda=KOD) ya da Google girişinden dönüş: doğrudan çevrimiçi düelloya git
   const [onlineIntent, setOnlineIntent] = useState(() => (supabaseEnabled ? takeOnlineIntent() : null));
   const [screen, setScreen] = useState<Screen>(onlineIntent ? 'duel' : 'home');
-  // İlk açılış tanıtımı: yalnızca yeni kurulumda (davet bağlantısıyla gelene doğrudan oyunu açarız)
-  const [onboarding, setOnboarding] = useState(() => !onlineIntent && shouldShowOnboarding());
+  // Oyun modları tanıtımı. Giriş yapmamışsa: yeni kurulumda. Cihazda oturum varsa karar hesaptan gelir (aşağıda).
+  // Davet bağlantısıyla gelene doğrudan oyunu açarız.
+  const [onboarding, setOnboarding] = useState(() => !onlineIntent && !(supabaseEnabled && hasStoredSession()) && shouldShowOnboarding());
   const [game, setGame] = useState<Game | null>(null);
   const [quitOpen, setQuitOpen] = useState(false);
   const [hlActive, setHlActive] = useState(false);
@@ -156,6 +157,32 @@ export default function App() {
   const scores = game ? totals(game.results) : [0, 0] as [number, number];
   const inGame = screen === 'play' && game;
   const playing = !!inGame || (screen === 'hl' && hlActive) || (screen === 'gf' && gfActive) || (screen === 'duel' && duelActive) || (screen === 'kp' && kpActive) || (screen === 'cw' && cwActive) || (screen === 'tabu' && tabuActive) || (screen === 'xox' && xoxActive);
+
+  // Hesap başına bir kez: giriş yapan (ya da açılışta oturumu olan) hesap tanıtımı görmediyse göster.
+  // Oyun sürerken araya girmez; her hesap için bu sayfada bir kez karar verilir.
+  const introChecked = useRef<string | null>(null);
+  const introDeferred = useRef(supabaseEnabled && hasStoredSession());
+  const uid = auth.user?.id ?? null;
+  useEffect(() => {
+    if (onlineIntent || playing || onboarding) return;
+    if (!uid) {
+      // Açılışta kayıtlı oturum vardı ama geçersiz çıktı: misafir kuralı (yeni kurulumda göster)
+      if (auth.ready && introChecked.current === null && introDeferred.current) {
+        introChecked.current = '';
+        if (shouldShowOnboarding()) setOnboarding(true);
+      }
+      return;
+    }
+    if (auth.introSeen === null || introChecked.current === uid) return;
+    introChecked.current = uid;
+    const d = accountOnboarding(uid, auth.introSeen, auth.user?.createdAt);
+    if (d === 'show') setOnboarding(true);
+    else {
+      // Hesap tanıtımı gördü: bu cihaz da gördü sayılır (çıkış yapınca misafir olarak yeniden çıkmasın)
+      rememberAccountSeen(uid);
+      if (d === 'mark') void auth.markIntroSeen();
+    }
+  }, [uid, auth.ready, auth.introSeen, auth.user?.createdAt, auth.markIntroSeen, onlineIntent, playing, onboarding]);
   const isTab = TAB_SCREENS.includes(screen);
   const tab: Tab = isTab ? (screen as Tab) : 'home';
   const back = () => { if (playing) { setQuitOpen(true); return; } setScreen(screen === 'admin' ? 'profile' : 'home'); };
@@ -225,7 +252,7 @@ export default function App() {
       <ProfileSetup hidden={playing || onboarding} />
       {/* Günlük joker: oyun sürerken ya da giriş/profil penceresi açıkken araya girmez */}
       <DailyJokerDialog blocked={playing || onboarding || !!auth.dialog || !!auth.profileDialog || quitOpen} />
-      {onboarding && <Onboarding online={supabaseEnabled} onDone={() => { setOnboarding(false); setScreen('home'); }} />}
+      {onboarding && <Onboarding online={supabaseEnabled} uid={uid} onDone={() => { if (uid) void auth.markIntroSeen(); setOnboarding(false); setScreen('home'); }} />}
     </div>
     </SceneContext.Provider>
   );

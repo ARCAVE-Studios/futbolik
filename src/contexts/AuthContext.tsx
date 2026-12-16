@@ -9,8 +9,9 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import type { User } from '@supabase/supabase-js';
 import { getSupabase, supabaseEnabled } from '../lib/supabase';
 import { cleanAvatarId, cleanTeamId } from '../data/profileOptions';
+import type { AccountIntro } from '../lib/onboarding';
 
-export interface AuthUser { id: string; name: string; avatarUrl: string | null }
+export interface AuthUser { id: string; name: string; avatarUrl: string | null; /** Hesabın açıldığı an (ISO) */ createdAt?: string }
 
 /** Giriş penceresinin görünümü: giriş, kayıt, şifre sıfırlama isteği, bağlantıdan gelince yeni şifre. */
 export type AuthView = 'signin' | 'signup' | 'forgot' | 'recovery';
@@ -57,6 +58,10 @@ export interface AuthValue {
   openProfile(): void;
   closeProfile(): void;
   saveProfile(avatar: string | null, team: string | null): Promise<AuthResult>;
+  /** Oyun modları tanıtımını bu hesap gördü mü (009 SQL)? null = henüz yüklenmedi */
+  introSeen: AccountIntro | null;
+  /** Tanıtımı bu hesap için "gördü" diye sunucuya yazar. */
+  markIntroSeen(): Promise<void>;
 }
 
 const noop = async () => {};
@@ -66,6 +71,7 @@ const OFF: AuthValue = {
   dialog: null, openDialog: () => {}, closeDialog: () => {}, signInWithGoogle: noop,
   signInWithEmail: offResult, signUpWithEmail: offResult, sendPasswordReset: offResult, updatePassword: offResult,
   profile: null, profileDialog: null, profileError: '', openProfile: () => {}, closeProfile: () => {}, saveProfile: offResult,
+  introSeen: null, markIntroSeen: noop,
 };
 
 /** Sunucudaki profil satırını doğrular (bilinmeyen avatar/takım kimlikleri yok sayılır). */
@@ -82,7 +88,7 @@ export function toAuthUser(u: User | null | undefined): AuthUser | null {
   const pick = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : '');
   const name = (pick(m.full_name) || pick(m.name) || 'Oyuncu').slice(0, 40);
   const avatar = pick(m.avatar_url) || pick(m.picture);
-  return { id: u.id, name, avatarUrl: /^https:\/\//.test(avatar) ? avatar : null };
+  return { id: u.id, name, avatarUrl: /^https:\/\//.test(avatar) ? avatar : null, createdAt: typeof u.created_at === 'string' ? u.created_at : undefined };
 }
 
 const returnUrl = () => window.location.origin + window.location.pathname;
@@ -122,7 +128,46 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<ProfileChoices | null>(null);
   const [profileDialog, setProfileDialog] = useState<null | 'welcome' | 'edit'>(null);
   const [profileError, setProfileError] = useState<ProfileError>('');
+  const [introSeen, setIntroSeen] = useState<AccountIntro | null>(null);
   const uid = user?.id ?? null;
+
+  // Oyun modları tanıtımı bu hesaba gösterildi mi? Ayrı sorgu: sütun yoksa (009 çalıştırılmadıysa) profil yüklemesi bozulmasın.
+  useEffect(() => {
+    setIntroSeen(null);
+    if (!uid) return;
+    let alive = true;
+    (async () => {
+      const sb = await getSupabase();
+      if (!sb || !alive) { if (alive) setIntroSeen('off'); return; }
+      for (let i = 0; i < 3 && alive; i++) {
+        if (i) await new Promise((r) => setTimeout(r, i * 1500));
+        try {
+          const { data, error: e } = await sb.from('profiles').select('intro_seen_at').eq('id', uid).maybeSingle();
+          if (!alive) return;
+          if (e) {
+            console.warn('[tanıtım] hesap kaydı okunamadı', e.code, e.message);
+            if (/42703|PGRST204|PGRST200/.test(String(e.code))) break;
+            continue;
+          }
+          const v = (data as { intro_seen_at?: unknown } | null)?.intro_seen_at;
+          setIntroSeen(typeof v === 'string' && v ? 'yes' : 'no');
+          return;
+        } catch { /* tekrar dene */ }
+      }
+      if (alive) setIntroSeen('off');
+    })();
+    return () => { alive = false; };
+  }, [uid]);
+
+  const markIntroSeen = useCallback(async () => {
+    setIntroSeen((v) => (v === 'no' ? 'yes' : v));
+    const sb = await getSupabase();
+    if (!sb) return;
+    try {
+      const { error: e } = await sb.rpc('mark_intro_seen');
+      if (e) console.warn('[tanıtım] hesap kaydı yazılamadı', e.code, e.message);
+    } catch (err) { console.warn('[tanıtım] hesap kaydı yazılamadı', err); }
+  }, []);
 
   // Giriş yapınca profil seçimlerini yükle; karşılama adımı tamamlanmadıysa pencereyi aç.
   // Sütunlar sunucuda yoksa (005 çalıştırılmadıysa) sorgu hata verir ve özellik sessizce kapalı kalır.
@@ -177,7 +222,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (event === 'SIGNED_IN') setDialog((d) => (d === 'recovery' ? d : null));
         setUser((prev) => {
           const next = toAuthUser(session?.user);
-          return prev && next && prev.id === next.id && prev.name === next.name && prev.avatarUrl === next.avatarUrl ? prev : next;
+          return prev && next && prev.id === next.id && prev.name === next.name && prev.avatarUrl === next.avatarUrl && prev.createdAt === next.createdAt ? prev : next;
         });
       });
       unsub = () => data.subscription.unsubscribe();
@@ -300,8 +345,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AuthValue>(() => (supabaseEnabled
-    ? { enabled: true, ready, user, error, signIn, signOut, dialog, openDialog, closeDialog, signInWithGoogle, signInWithEmail, signUpWithEmail, sendPasswordReset, updatePassword, profile, profileDialog, profileError, openProfile, closeProfile, saveProfile }
-    : OFF), [ready, user, error, signIn, signOut, dialog, openDialog, closeDialog, signInWithGoogle, signInWithEmail, signUpWithEmail, sendPasswordReset, updatePassword, profile, profileDialog, profileError, openProfile, closeProfile, saveProfile]);
+    ? { enabled: true, ready, user, error, signIn, signOut, dialog, openDialog, closeDialog, signInWithGoogle, signInWithEmail, signUpWithEmail, sendPasswordReset, updatePassword, profile, profileDialog, profileError, openProfile, closeProfile, saveProfile, introSeen, markIntroSeen }
+    : OFF), [ready, user, error, signIn, signOut, dialog, openDialog, closeDialog, signInWithGoogle, signInWithEmail, signUpWithEmail, sendPasswordReset, updatePassword, profile, profileDialog, profileError, openProfile, closeProfile, saveProfile, introSeen, markIntroSeen]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
