@@ -87,6 +87,7 @@ export default function App() {
   const [cwActive, setCwActive] = useState(false);
   const [tabuActive, setTabuActive] = useState(false);
   const [xoxActive, setXoxActive] = useState(false);
+  const onXoxActive = useCallback((a: boolean, live?: boolean) => { setXoxActive(a); setOnlineLive(a && !!live); }, []);
   const [daily, setDaily] = useState<DailyRecord[]>(loadDaily);
   /** Ekranda kaç sahne/alt sayfa var (varsa ince oyun çubuğu gizlenir; geri düğmesi sahnede) */
   const [scenes, setScenes] = useState(0);
@@ -193,7 +194,7 @@ export default function App() {
         {screen === 'kp' && <CareerPath onActiveChange={setKpActive} />}
         {screen === 'cw' && <Crossword onActiveChange={setCwActive} />}
         {screen === 'tabu' && <Tabu onActiveChange={setTabuActive} />}
-        {screen === 'xox' && <Xox onActiveChange={setXoxActive} />}
+        {screen === 'xox' && <Xox onActiveChange={onXoxActive} onHome={() => setScreen('home')} />}
         {screen === 'gf' && <Mystery defaultName={settings.names[0]} onActiveChange={setGfActive} />}
         {screen === 'hl' && <HigherLower defaultName={settings.names[0]} onActiveChange={setHlActive} />}
         {screen === 'daily' && <DailyScreen today={today} questions={todayQuestions} records={daily} initialNames={settings.names} onStart={startDaily} />}
@@ -216,7 +217,7 @@ export default function App() {
 
       {isTab && <TabBar tab={tab} onTab={setScreen} />}
 
-      <ConfirmDialog open={quitOpen} title="Oyundan çıkılsın mı?" body={screen === 'cw' ? 'İlerlemen kaydedildi; bu bulmacaya kaldığın yerden devam edebilirsin.' : screen === 'duel' && onlineLive ? 'Maçtan çıkarsan maçı hükmen kaybedersin; rakibin kazanır.' : screen === 'hl' ? 'Oyun burada biter; ulaştığın seri kaydedilir.' : screen === 'tabu' || screen === 'xox' ? 'Oyun yarıda kalır; skorlar kaydedilmez.' : screen === 'gf' || screen === 'duel' || screen === 'kp' ? 'Bu oyun yarıda kalır; skor kaydedilmez.' : 'Bu oyunun skoru kaydedilmeyecek.'} confirmLabel="Oyundan çık" danger
+      <ConfirmDialog open={quitOpen} title="Oyundan çıkılsın mı?" body={screen === 'cw' ? 'İlerlemen kaydedildi; bu bulmacaya kaldığın yerden devam edebilirsin.' : (screen === 'duel' || screen === 'xox') && onlineLive ? 'Maçtan çıkarsan maçı hükmen kaybedersin; rakibin kazanır.' : screen === 'hl' ? 'Oyun burada biter; ulaştığın seri kaydedilir.' : screen === 'tabu' || screen === 'xox' ? 'Oyun yarıda kalır; skorlar kaydedilmez.' : screen === 'gf' || screen === 'duel' || screen === 'kp' ? 'Bu oyun yarıda kalır; skor kaydedilmez.' : 'Bu oyunun skoru kaydedilmeyecek.'} confirmLabel="Oyundan çık" danger
         onCancel={() => setQuitOpen(false)} onConfirm={() => { setQuitOpen(false); setGame(null); setHlActive(false); setGfActive(false); setDuelActive(false); setKpActive(false); setCwActive(false); setTabuActive(false); setXoxActive(false); setScreen('home'); }} />
       <AuthDialog />
       <RewardToasts />

@@ -46,7 +46,7 @@ export function Duel({ mode, roomMode, defaultNames, joinCode, startOnline, onAc
   // Düello sahnesinden gelindiyse "Geri" düello sahnesine döner; ana sayfadaki Online kartından gelindiyse ana sayfaya
   const fromScene = !startOnline && !joinCode;
   if (online) return <OnlineDuel mode={roomMode || mode} joinCode={joinCode || null} autoFind={online === 'find'} onActiveChange={onActiveChange} onHome={onHome}
-    onBack={fromScene ? () => setOnline(false) : undefined} onLocal={(m) => (m === 'yakin' ? onHome() : setOnline(false))} />;
+    onBack={fromScene ? () => setOnline(false) : undefined} onLocal={(m) => (m === 'yakin' || m === 'xox' ? onHome() : setOnline(false))} />;
   return <LocalDuel mode={mode} defaultNames={defaultNames} onActiveChange={onActiveChange} onHome={onHome} onOnline={(how) => setOnline(how)} />;
 }
 

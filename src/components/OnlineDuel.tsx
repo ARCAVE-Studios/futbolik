@@ -2,7 +2,8 @@
  * Çevrimiçi oyun: lobi (rakip bul / oda kur / koda katıl), rakip arama, bekleme odası ve oyun ekranı.
  * "Rakip bul": find_match kuyruğu (supabase/migrations/004_matchmaking.sql). Eşleşince sunucu odayı kurar; oyun oda
  * kodlu oyunla aynıdır (aynı oturum ve kanal), yalnızca kod paylaşılmaz.
- * Modlar: iki düello modu ve "Yakın Olan Kazanır" (oda modu 'yakin', oyun ekranı src/components/OnlineQuiz.tsx).
+ * Modlar: iki düello modu, "Yakın Olan Kazanır" (oda modu 'yakin', oyun ekranı src/components/OnlineQuiz.tsx) ve
+ * Futbol X-O-X (oda modu 'xox', oyun ekranı src/components/XoxOnline.tsx).
  * Yalnızca web derlemesinde (__SUPABASE__) görünür; iki oyuncu da giriş yapmış olmalı (e-posta ya da Google).
  *
  * Oyun ekranı yerel düelloyla aynıdır (DuelPlay); farkı oturumun OnlineDuelSession olmasıdır.
@@ -25,8 +26,12 @@ import { ALL_TEAMS } from '../data/leagues';
 import { NATIONS } from '../data/nations';
 import { DuelPlay, getWorld } from './Duel';
 import { QuizPlay } from './OnlineQuiz';
+import { XoxOnlinePlay } from './XoxOnline';
+import { getXoxWorld } from './Xox';
+import { OnlineXoxSession, XOX_MATCH_DEFAULTS, XOX_ONLINE_SECS, XOX_ONLINE_TARGETS, cleanXoxSettings, xoxDataVersion, type OnlineXoxSettings } from '../lib/xoxOnline';
+import { DIFFICULTY_LABEL, type Difficulty } from '../lib/xox';
 
-export const ROOM_MODE_TITLE: Record<RoomMode, string> = { ...MODE_TITLE, yakin: 'Yakın Olan Kazanır' };
+export const ROOM_MODE_TITLE: Record<RoomMode, string> = { ...MODE_TITLE, yakin: 'Yakın Olan Kazanır', xox: 'Futbol X-O-X' };
 const isQuiz = (m: RoomMode) => m === 'yakin';
 
 /** İki oyuncunun aynı veri tabanıyla oynadığını doğrulamak için (eski önbellekli sürüm ile yeni sürüm eşleşmesin) */
@@ -36,6 +41,9 @@ const PENDING_KEY = 'fsg.duel.pending';
 /** Online "Yakın Olan Kazanır" için soru bankası sürümü (iki tarafta aynı yerleşik sorular olmalı) */
 const QUIZ_VERSION = quizBankVersion(DEFAULT_QUESTIONS);
 const ROUNDS_KEY = 'fsg.quizroom.rounds';
+/** X-O-X: futbolcu havuzu + kupa listeleri sürümü */
+const XOX_VERSION = xoxDataVersion();
+const XOX_SETTINGS_KEY = 'fsg.xoxroom.settings';
 
 /** Rakip ararken sunucuya kaç ms'de bir sorulur (aynı zamanda "hâlâ buradayım" sinyali; sunucu 15 sn'de düşürür) */
 export const MATCH_POLL_MS = 2000;
@@ -44,7 +52,7 @@ export const MATCH_GIVE_UP_MS = 3 * 60_000;
 /** Eşleşilen rakip bu sürede odaya bağlanmazsa yeniden aranır */
 export const MATCH_CONNECT_MS = 20_000;
 /** Eşleştirme anahtarı: yalnızca aynı mod + aynı veri/soru sürümü + aynı protokoldeki oyuncular eşleşir */
-const matchVersion = (m: RoomMode) => (isQuiz(m) ? `q:${QUIZ_VERSION}` : `d:${DATA_VERSION}`) + `:p${PROTOCOL}`;
+const matchVersion = (m: RoomMode) => (isQuiz(m) ? `q:${QUIZ_VERSION}` : m === 'xox' ? XOX_VERSION : `d:${DATA_VERSION}`) + `:p${PROTOCOL}`;
 
 /**
  * Açılışta: adres çubuğundaki ?oda=KOD ya da girişten önce bekletilen istek.
@@ -74,12 +82,16 @@ function setRoomInUrl(code: string | null) {
 
 export const inviteLink = (code: string) => `${window.location.origin}${window.location.pathname}?oda=${code}`;
 
-type RoomSession = OnlineDuelSession | OnlineQuizSession;
+type RoomSession = OnlineDuelSession | OnlineQuizSession | OnlineXoxSession;
 type Phase = { k: 'menu' } | { k: 'busy'; msg: string } | { k: 'search'; mode: RoomMode; since: number } | { k: 'room'; info: RoomInfo; session: RoomSession };
 
 function loadRounds(): number {
   try { const n = Number(localStorage.getItem(ROUNDS_KEY)); if ((QUIZ_ROUND_OPTIONS as readonly number[]).includes(n)) return n; } catch { /* yoksay */ }
   return QUIZ_DEFAULT_ROUNDS;
+}
+
+function loadXoxSettings(): OnlineXoxSettings {
+  try { return cleanXoxSettings(JSON.parse(localStorage.getItem(XOX_SETTINGS_KEY) || 'null')); } catch { return XOX_MATCH_DEFAULTS; }
 }
 
 export function OnlineDuel({ mode, joinCode, autoFind, onActiveChange, onHome, onBack, onLocal }: {
@@ -96,6 +108,12 @@ export function OnlineDuel({ mode, joinCode, autoFind, onActiveChange, onHome, o
   const [notice, setNotice] = useState('');
   const [roomMode, setRoomMode] = useState<RoomMode>(mode);
   const [rounds, setRounds] = useState(loadRounds);
+  const [xoxSet, setXoxSet] = useState(loadXoxSettings);
+  const changeXox = (p: Partial<OnlineXoxSettings>) => {
+    const n = { ...xoxSet, ...p };
+    setXoxSet(n);
+    try { localStorage.setItem(XOX_SETTINGS_KEY, JSON.stringify(n)); } catch { /* yoksay */ }
+  };
   const autoJoined = useRef(false);
 
   const session = phase.k === 'room' ? phase.session : null;
@@ -125,10 +143,12 @@ export function OnlineDuel({ mode, joinCode, autoFind, onActiveChange, onHome, o
       const info = 'create' in how ? await createRoom(how.create) : 'matched' in how ? how.matched : await joinRoom(how.join);
       const transport = await openTransport(info.code, auth.user.id);
       const base = { role: info.role, code: info.code, selfName: auth.user.name, selfAvatar: auth.profile?.avatar ?? null, selfTeam: auth.profile?.team ?? null, selfLook: economy.look, transport };
-      // Rastgele eşleşmede soru sayısını kimse seçmez: varsayılan kullanılır
+      // Rastgele eşleşmede soru sayısını / X-O-X ayarlarını kimse seçmez: varsayılanlar kullanılır
       const session: RoomSession = info.mode === 'yakin'
         ? new OnlineQuizSession({ ...base, questions: DEFAULT_QUESTIONS, rounds: info.matched ? QUIZ_DEFAULT_ROUNDS : rounds, version: QUIZ_VERSION })
-        : new OnlineDuelSession({ ...base, mode: info.mode, world: getWorld(), version: DATA_VERSION });
+        : info.mode === 'xox'
+          ? new OnlineXoxSession({ ...base, world: getXoxWorld(), settings: info.matched ? XOX_MATCH_DEFAULTS : xoxSet, version: XOX_VERSION })
+          : new OnlineDuelSession({ ...base, mode: info.mode, world: getWorld(), version: DATA_VERSION });
       setRoomInUrl(info.code);
       setPhase({ k: 'room', info, session });
     } catch (e) {
@@ -137,7 +157,7 @@ export function OnlineDuel({ mode, joinCode, autoFind, onActiveChange, onHome, o
       setPhase({ k: 'menu' });
       if ('join' in how) setRoomInUrl(null);
     }
-  }, [auth.user, auth.profile, economy.look, rounds]);
+  }, [auth.user, auth.profile, economy.look, rounds, xoxSet]);
 
   // E-posta ile giriş sayfadan ayrılmadan biter: Google dönüşü için bekletilen isteği temizle
   useEffect(() => { if (auth.user) { try { sessionStorage.removeItem(PENDING_KEY); } catch { /* yoksay */ } } }, [auth.user]);
@@ -250,6 +270,7 @@ export function OnlineDuel({ mode, joinCode, autoFind, onActiveChange, onHome, o
     if (!started || !net) return <WaitingRoom info={info} net={net} onLeave={leave} />;
     const banner = <NetBanner net={net} onReconnect={() => s.reconnect()} onLeave={goHome} />;
     if (s instanceof OnlineQuizSession) return <QuizPlay key={net.game} session={s} onReplay={() => s.rematch()} onHome={goHome} banner={banner} />;
+    if (s instanceof OnlineXoxSession) return <XoxOnlinePlay key={net.game} session={s} onReplay={() => s.rematch()} onHome={goHome} banner={banner} />;
     return <DuelPlay key={net.game} session={s} onReplay={() => s.rematch()} onHome={goHome} banner={banner} />;
   }
 
@@ -266,14 +287,16 @@ export function OnlineDuel({ mode, joinCode, autoFind, onActiveChange, onHome, o
         <div className="scene-modes" role="radiogroup" aria-labelledby="om-label">
           {ROOM_MODES.map((m) => (
             <button key={m} type="button" role="radio" aria-checked={roomMode === m} className={roomMode === m ? 'on' : ''} onClick={() => setRoomMode(m)} data-testid={`online-mode-${m}`}>
-              <ModeIcon id={m === 'yakin' ? 'yakin' : m} /><b>{ROOM_MODE_TITLE[m]}</b>
+              <ModeIcon id={m} /><b>{ROOM_MODE_TITLE[m]}</b>
             </button>
           ))}
         </div>
       </div>
       <p className="scene-note">{isQuiz(roomMode)
         ? `İkiniz aynı soruyu kendi cihazınızda aynı anda cevaplarsınız; her soru ${QUIZ_GUESS_MS / 1000} saniye. Rastgele maçlar ${QUIZ_DEFAULT_ROUNDS} soru.`
-        : `Doğruyu ilk yazan puanı alır; ilk ${TARGET_SCORE} puan kazanır.`}</p>
+        : roomMode === 'xox'
+          ? `Sırayla kare alırsınız; rakibin hangi kareyi seçtiğini ve cevabını anında görürsün. Rastgele maçlar ${DIFFICULTY_LABEL[XOX_MATCH_DEFAULTS.difficulty]} zorlukta, hamle ${XOX_MATCH_DEFAULTS.turnSec} sn, ${XOX_MATCH_DEFAULTS.target} galibiyete.`
+          : `Doğruyu ilk yazan puanı alır; ilk ${TARGET_SCORE} puan kazanır.`}</p>
       <section className="scene-card online-friend">
         <h2>Arkadaşınla oyna</h2>
         <JoinCard onJoin={(c) => void enter({ join: c })} />
@@ -281,6 +304,16 @@ export function OnlineDuel({ mode, joinCode, autoFind, onActiveChange, onHome, o
           <SceneSeg label="Oda kurarsan soru sayısı" value={rounds} testid={(n) => `online-rounds-${n}`}
             onChange={(n) => { setRounds(n); try { localStorage.setItem(ROUNDS_KEY, String(n)); } catch { /* yoksay */ } }}
             options={QUIZ_ROUND_OPTIONS.map((n) => ({ v: n, l: `${n} soru` }))} />
+        )}
+        {roomMode === 'xox' && (
+          <>
+            <SceneSeg label="Oda kurarsan zorluk" value={xoxSet.difficulty} testid={(v) => `online-xox-diff-${v}`} onChange={(difficulty: Difficulty) => changeXox({ difficulty })}
+              options={(['easy', 'normal', 'hard'] as Difficulty[]).map((v) => ({ v, l: DIFFICULTY_LABEL[v] }))} />
+            <SceneSeg label="Hamle süresi" value={xoxSet.turnSec} testid={(v) => `online-xox-sec-${v}`} onChange={(turnSec: number) => changeXox({ turnSec })}
+              options={XOX_ONLINE_SECS.map((v) => ({ v: v as number, l: `${v} sn` }))} />
+            <SceneSeg label="Maç" value={xoxSet.target} testid={(v) => `online-xox-target-${v}`} onChange={(target: number) => changeXox({ target })}
+              options={XOX_ONLINE_TARGETS.map((v) => ({ v: v as number, l: v === 1 ? 'Tek oyun' : `${v} galibiyet` }))} />
+          </>
         )}
         <button type="button" className="scene-dashed" onClick={() => { sfx.start(); void enter({ create: roomMode }); }} data-testid="online-create">Yeni oda kur, kodu paylaş</button>
       </section>
@@ -313,6 +346,7 @@ function WaitingRoom({ info, net, onLeave }: { info: RoomInfo; net: NetState | n
   const share = async () => {
     const text = isQuiz(info.mode)
       ? `FutbolIQ'da Yakın Olan Kazanır maçına gel! Oda kodu: ${info.code}`
+      : info.mode === 'xox' ? `futbolik'te Futbol X-O-X maçına gel! Oda kodu: ${info.code}`
       : `FutbolIQ'da ${ROOM_MODE_TITLE[info.mode]} düellosuna gel! Oda kodu: ${info.code}`;
     if (navigator.share) { try { await navigator.share({ title: isQuiz(info.mode) ? 'FutbolIQ maç daveti' : 'FutbolIQ düello', text, url: link }); return; } catch { /* iptal */ } }
     await copy(`${text}\n${link}`, 'Davet');
