@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest';
 import { CROSSWORD_BANK, CW_LETTERS } from '../src/data/crosswordBank';
-import { generateLevel, levelSpec, normalizeKey, starsFor, type CwPuzzle } from '../src/lib/crossword';
+import { MAX_LEVEL, TIER_START, decodePuzzle, encodePuzzle, generateLevel, levelSpec, normalizeKey, starsFor, type CwPuzzle } from '../src/lib/crossword';
+import { CW_LEVELS } from '../src/data/crosswordLevels';
 
 /** Izgaradaki her 2+ harfli yatay/dikey dizi tam olarak bir yerleşik kelime olmalı. */
 function runs(p: CwPuzzle) {
@@ -34,20 +35,50 @@ describe('çengel bankası', () => {
       expect(e.clues.length).toBeGreaterThan(0);
       for (const c of e.clues) expect(c.length, c).toBeLessThanOrEqual(34);
     }
-    expect(CROSSWORD_BANK.length).toBeGreaterThan(250);
+    expect(CROSSWORD_BANK.length).toBeGreaterThan(800);
   });
   test('her zorlukta yeterli kelime var', () => {
     for (const d of [1, 2, 3]) expect(CROSSWORD_BANK.filter((e) => e.difficulty === d).length).toBeGreaterThan(30);
   });
 });
 
-describe('bulmaca üretimi', () => {
-  const levels = [1, 2, 5, 6, 12, 13, 25, 26, 40, 41, 60, 61, 99];
+describe('60 hazır bulmaca', () => {
+  const levels = Array.from({ length: MAX_LEVEL }, (_, i) => i + 1);
   const puzzles = levels.map((l) => generateLevel(l));
 
-  test('aynı seviye her zaman aynı bulmacadır', () => {
-    expect(generateLevel(7).sig).toBe(generateLevel(7).sig);
+  test('tam 60 bulmaca var, kademeler 60’ı kapsıyor', () => {
+    expect(CW_LEVELS.length).toBe(MAX_LEVEL);
+    expect(TIER_START[TIER_START.length - 1]).toBe(MAX_LEVEL + 1);
     expect(generateLevel(7).sig).not.toBe(generateLevel(8).sig);
+    // Kodlama gidiş-dönüş
+    expect(encodePuzzle(decodePuzzle(17, CW_LEVELS[16]))).toBe(CW_LEVELS[16]);
+  });
+
+  test('zorluk artıyor: ızgara büyüyor, kelime sayısı artıyor', () => {
+    const avg = (from: number, to: number) => puzzles.slice(from - 1, to).reduce((t, p) => t + p.words.length, 0) / (to - from + 1);
+    let prevArea = 0, prevAvg = 0;
+    for (let t = 0; t < TIER_START.length - 1; t++) {
+      const p = puzzles[TIER_START[t] - 1];
+      expect(p.rows * p.cols).toBeGreaterThan(prevArea);
+      expect(p.cols).toBeLessThanOrEqual(10); // telefonda okunabilirlik
+      const a = avg(TIER_START[t], TIER_START[t + 1] - 1);
+      expect(a).toBeGreaterThan(prevAvg);
+      prevArea = p.rows * p.cols; prevAvg = a;
+    }
+    expect(prevAvg).toBeGreaterThanOrEqual(14);
+  });
+
+  test('kelimeler az tekrar ediyor', () => {
+    const uses = new Map<string, number[]>();
+    puzzles.forEach((p) => p.words.forEach((w) => uses.set(w.answer, [...(uses.get(w.answer) || []), p.level])));
+    const slots = puzzles.reduce((t, p) => t + p.words.length, 0);
+    // Kelimelerin büyük çoğunluğu 60 bulmacada yalnızca bir kez çıkar
+    expect(uses.size / slots).toBeGreaterThan(0.75);
+    for (const [answer, lv] of uses) {
+      expect(lv.length, answer).toBeLessThanOrEqual(4);
+      // Uzun kelime yakın seviyelerde tekrar etmez
+      if (answer.length >= 5) for (let i = 1; i < lv.length; i++) expect(lv[i] - lv[i - 1], answer).toBeGreaterThan(8);
+    }
   });
 
   test.each(levels.map((l, i) => [l, i]))('seviye %i geçerli bir çengel', (level, i) => {
@@ -81,8 +112,8 @@ describe('bulmaca üretimi', () => {
     if (p.words.length > 1) for (const w of p.words) expect(p.words.some((o) => o !== w && o.cells.some((c) => w.cells.includes(c)))).toBe(true);
   });
 
-  test('ilk seviyeler yalnızca kolay kelimelerden', () => {
-    for (let l = 1; l <= 5; l++) expect(generateLevel(l).words.every((w) => w.difficulty === 1)).toBe(true);
+  test('ilk kademe yalnızca kolay kelimelerden', () => {
+    for (let l = 1; l < TIER_START[1]; l++) expect(generateLevel(l).words.every((w) => w.difficulty === 1)).toBe(true);
   });
 });
 

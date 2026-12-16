@@ -1075,6 +1075,7 @@ svg.acct-av{background:none}
 .cw-win{text-align:center;animation:enter .4s ease both}
 .cw-win-stars{display:flex;justify-content:center;gap:10px;margin:6px 0 10px}
 .cw-win-stars span{font-size:52px;line-height:1;color:#d5e1ec;animation:cwStar .5s both}
+.cw-final{margin:4px 0;font:800 20px "Barlow Condensed",sans-serif;color:var(--gold-ink)}
 .cw-win-stars span.on{color:var(--gold);text-shadow:0 4px 14px #f5a62366}
 @keyframes cwStar{from{transform:scale(0) rotate(-40deg);opacity:0}to{transform:none;opacity:1}}
 .cw-answers{text-align:left;margin-top:14px}
