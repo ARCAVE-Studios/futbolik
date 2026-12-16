@@ -12,6 +12,7 @@ import { POOL_INFO } from '../data/players/pool';
 import { suggestionMeta } from '../lib/mysteryGuess';
 import { getWorld } from './Duel';
 import { OnlineDuel } from './OnlineDuel';
+import { XoxBoard } from './XoxBoard';
 import { supabaseEnabled } from '../lib/supabase';
 import { useEconomy } from '../contexts/EconomyContext';
 import { addMatch, loadXox, saveXox, type XoxStore } from '../data/xoxStore';
@@ -42,6 +43,7 @@ function LocalXox({ onActiveChange, onOnline }: { onActiveChange: (active: boole
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [rules, setRules] = useState(false);
+  const [board, setBoard] = useState(false);
   const economy = useEconomy();
   const recorded = useRef(false);
 
@@ -74,7 +76,8 @@ function LocalXox({ onActiveChange, onOnline }: { onActiveChange: (active: boole
   };
 
   if (rules) return <SubPage title="Kurallar ve kaynaklar" tone="pitch" onBack={() => setRules(false)}><XoxRules /></SubPage>;
-  if (!match) return <XoxSetup store={store} loading={loading} error={error} onStart={start} onRules={() => setRules(true)} onOnline={onOnline} />;
+  if (board) return <SubPage title="Liderlik tablosu" tone="pitch" onBack={() => setBoard(false)}><XoxBoard /></SubPage>;
+  if (!match) return <XoxSetup store={store} loading={loading} error={error} onStart={start} onRules={() => setRules(true)} onBoard={supabaseEnabled ? () => setBoard(true) : null} onOnline={onOnline} />;
   return (
     <XoxPlay key={match.number} match={match} setMatch={setMatch}
       onNext={() => { const w = getXoxWorld(); setMatch(nextGame(match, generateBoard(w, match.settings.difficulty), Date.now())); sfx.next(); }}
@@ -84,7 +87,7 @@ function LocalXox({ onActiveChange, onOnline }: { onActiveChange: (active: boole
 
 /* ------------------------------ Kurulum sahnesi ------------------------------ */
 
-function XoxSetup({ store, loading, error, onStart, onRules, onOnline }: { store: XoxStore; loading: boolean; error: string; onStart: (s: XoxSettings) => void; onRules: () => void; onOnline: (how: 'menu' | 'find') => void }) {
+function XoxSetup({ store, loading, error, onStart, onRules, onBoard, onOnline }: { store: XoxStore; loading: boolean; error: string; onStart: (s: XoxSettings) => void; onRules: () => void; onBoard: (() => void) | null; onOnline: (how: 'menu' | 'find') => void }) {
   const init = store.settings;
   const [n1, setN1] = useState(init.names[0]);
   const [n2, setN2] = useState(init.names[1]);
@@ -104,7 +107,7 @@ function XoxSetup({ store, loading, error, onStart, onRules, onOnline }: { store
 
   return (
     <Scene tone="pitch" visual={<SceneArt id="xox" />} title="Futbol X-O-X" tagline="Kareyi almak için futbolcuyu bil, üçünü diz!" testid="scene-xox"
-      action={{ label: 'Kurallar', onClick: onRules, testid: 'xox-rules', icon: <span aria-hidden="true">?</span> }}
+      action={onBoard ? { label: 'Liderlik', onClick: onBoard, testid: 'xox-board' } : { label: 'Kurallar', onClick: onRules, testid: 'xox-rules', icon: <span aria-hidden="true">?</span> }}
       cta={<SceneButton onClick={go} disabled={local && (same || loading)} testid="xox-start">{!local ? (how === 'find' ? 'Rakip bul' : 'Devam et') : loading ? <span className="fx-loading">Tahta hazırlanıyor…</span> : 'Maçı başlat'}</SceneButton>}>
       <SceneStats items={[
         { v: POOL_INFO.players.toLocaleString('tr-TR'), l: 'Futbolcu', c: 'green' },
