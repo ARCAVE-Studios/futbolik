@@ -1656,3 +1656,4 @@ svg.acct-av{background:none}
 .xox-you-line .xox-mk{transform:scale(.8)}
 .xox-online [data-testid="xox-wait"] b{color:inherit}
 @media(prefers-reduced-motion:reduce){.xox-cell.mark,.xox-cell.win,.xox-end,.xox-cell.opp-sel{animation:none}}
+.xox-lb-pct{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}

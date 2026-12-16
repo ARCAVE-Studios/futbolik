@@ -13,6 +13,7 @@ import { DIFFICULTY_LABEL, MARK, STUCK_TURNS, catLabel, sampleAnswers, usedPlaye
 import { XOX_RESULT_MS, type OnlineXoxSession, type XoxNetState } from '../lib/xoxOnline';
 import type { NetState } from '../lib/duel/online';
 import { useNow } from './Duel';
+import { reportXoxResult } from '../lib/xoxBoard';
 import { AnswerBox, FlashLine, Head, seatCls, type Flash } from './Xox';
 
 function useXoxState(session: OnlineXoxSession): XoxNetState {
@@ -190,6 +191,8 @@ function XoxOnlineOver({ s, net, me, onReplay, onHome }: { s: XoxNetState; net: 
   useEffect(() => {
     // Maç ödülü (bileşen her maç sonunda bir kez açılır; rövanş yeni bir maç sonudur)
     award(s.winner === null ? 'online-draw' : won ? 'online-win' : 'online-lose');
+    // Online liderlik tablosu: iki oyuncu da kendi sonucunu bildirir (sunucu çelişmeyenleri sayar)
+    if (net) void reportXoxResult(net.code, net.game, s.winner === null ? 'draw' : won ? 'win' : 'lose');
     if (s.winner !== null && !won) { sfx.wrong(); return; }
     sfx.fanfare();
     if (won) { const t = setTimeout(confettiParty, 250); return () => clearTimeout(t); }
