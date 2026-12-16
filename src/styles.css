@@ -1584,14 +1584,14 @@ svg.acct-av{background:none}
 .xox-mk.big{width:56px;height:56px;border-radius:16px;font-size:40px}
 .scene-players label>span{display:flex;align-items:center;gap:6px}
 .xox-score{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center}
-.xox-side{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:16px;background:#fff;border:1px solid var(--line);min-width:0;transition:box-shadow .2s,transform .2s}
+.xox-side{display:flex;align-items:center;gap:6px;padding:9px 9px;border-radius:16px;background:#fff;border:1px solid var(--line);min-width:0;transition:box-shadow .2s,transform .2s}
 .xox-side span{flex:1;min-width:0;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .xox-side strong{font:800 26px/1 "Barlow Condensed",sans-serif}
 .xox-side.p2{text-align:right}
 .xox-side.on.p1{box-shadow:0 0 0 3px var(--p1);transform:translateY(-1px)}
 .xox-side.on.p2{box-shadow:0 0 0 3px var(--p2);transform:translateY(-1px)}
 .xox-mid{display:flex;flex-direction:column;align-items:center;font-weight:700;font-size:14px}
-.xox-mid small{color:var(--muted);font-weight:600;font-size:12px}
+.xox-mid small{color:var(--muted);font-weight:600;font-size:12px;max-width:78px;text-align:center;line-height:1.25}
 .xox-turn{position:relative;overflow:hidden;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:#fff;border:1px solid var(--line)}
 .xox-turn p{flex:1;margin:0;display:flex;align-items:center;gap:8px;font-size:16px}
 .xox-turn.p1 b{color:var(--p1)}.xox-turn.p2 b{color:var(--p2)}
@@ -1645,4 +1645,13 @@ svg.acct-av{background:none}
 .xox-rules h2{margin-top:16px}
 @keyframes xoxPop{0%{transform:scale(.7)}100%{transform:scale(1)}}
 @keyframes xoxWin{50%{transform:scale(1.06)}}
-@media(prefers-reduced-motion:reduce){.xox-cell.mark,.xox-cell.win,.xox-end{animation:none}}
+/* Online X-O-X: rakibin seçtiği kare (iki ekranda aynı anda) */
+.xox-cell.opp-sel{border-style:solid;animation:xoxThink 1.2s ease-in-out infinite}
+.xox-cell.opp-sel.p1{border-color:var(--p1);background:#eef5ff;box-shadow:0 0 0 4px #2f80ed33}
+.xox-cell.opp-sel.p2{border-color:var(--p2);background:#fff0f2;box-shadow:0 0 0 4px #ee526733}
+.xox-think{font:800 28px/1 "Barlow Condensed",sans-serif;letter-spacing:2px;color:#7a8a99}
+@keyframes xoxThink{0%,100%{transform:scale(1)}50%{transform:scale(.96)}}
+.xox-you-line{max-width:none!important;display:flex;align-items:center;gap:4px;justify-content:center;font-weight:700}
+.xox-you-line .xox-mk{transform:scale(.8)}
+.xox-online [data-testid="xox-wait"] b{color:inherit}
+@media(prefers-reduced-motion:reduce){.xox-cell.mark,.xox-cell.win,.xox-end,.xox-cell.opp-sel{animation:none}}

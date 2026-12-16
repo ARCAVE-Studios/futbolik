@@ -5,12 +5,14 @@
  * GÖRSEL KURALI: futbolcu fotoğrafı, avatar, silüet, arma veya forma görseli YOKTUR; yalnızca tipografi ve renk.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Scene, SceneButton, SceneLink, SceneSeg, SceneStats, SceneSteps, SubPage } from './Scene';
+import { Scene, SceneButton, SceneChoices, SceneLink, SceneSeg, SceneStats, SceneSteps, SubPage } from './Scene';
 import { SceneArt } from './ModeArt';
 import { confettiBurst, confettiParty, pulseClass, sfx } from '../lib/fx';
 import { POOL_INFO } from '../data/players/pool';
 import { suggestionMeta } from '../lib/mysteryGuess';
 import { getWorld } from './Duel';
+import { OnlineDuel } from './OnlineDuel';
+import { supabaseEnabled } from '../lib/supabase';
 import { useEconomy } from '../contexts/EconomyContext';
 import { addMatch, loadXox, saveXox, type XoxStore } from '../data/xoxStore';
 import { TROPHY_CATS } from '../data/xoxTrophies';
@@ -21,10 +23,20 @@ import {
 } from '../lib/xox';
 
 let xoxWorld: XoxWorld | null = null;
-const getXoxWorld = () => (xoxWorld ||= new XoxWorld(getWorld()));
-const seatCls = (s: Seat) => (s === 0 ? 'p1' : 'p2');
+export const getXoxWorld = () => (xoxWorld ||= new XoxWorld(getWorld()));
+export const seatCls = (s: Seat) => (s === 0 ? 'p1' : 'p2');
 
-export function Xox({ onActiveChange }: { onActiveChange: (active: boolean) => void }) {
+/**
+ * `onActiveChange(active, live)`: oyun sürüyor mu; `live` = çevrimiçi maç sürüyor (çıkmak hükmen yenilgi).
+ * `onHome`: çevrimiçi maçtan ana ekrana dönüş.
+ */
+export function Xox({ onActiveChange, onHome }: { onActiveChange: (active: boolean, live?: boolean) => void; onHome: () => void }) {
+  const [online, setOnline] = useState<false | 'menu' | 'find'>(false);
+  if (online) return <OnlineDuel mode="xox" joinCode={null} autoFind={online === 'find'} onActiveChange={onActiveChange} onHome={onHome} onBack={() => setOnline(false)} onLocal={() => setOnline(false)} />;
+  return <LocalXox onActiveChange={onActiveChange} onOnline={setOnline} />;
+}
+
+function LocalXox({ onActiveChange, onOnline }: { onActiveChange: (active: boolean) => void; onOnline: (how: 'menu' | 'find') => void }) {
   const [store, setStore] = useState<XoxStore>(loadXox);
   const [match, setMatch] = useState<XoxMatch | null>(null);
   const [loading, setLoading] = useState(false);
@@ -62,7 +74,7 @@ export function Xox({ onActiveChange }: { onActiveChange: (active: boolean) => v
   };
 
   if (rules) return <SubPage title="Kurallar ve kaynaklar" tone="pitch" onBack={() => setRules(false)}><XoxRules /></SubPage>;
-  if (!match) return <XoxSetup store={store} loading={loading} error={error} onStart={start} onRules={() => setRules(true)} />;
+  if (!match) return <XoxSetup store={store} loading={loading} error={error} onStart={start} onRules={() => setRules(true)} onOnline={onOnline} />;
   return (
     <XoxPlay key={match.number} match={match} setMatch={setMatch}
       onNext={() => { const w = getXoxWorld(); setMatch(nextGame(match, generateBoard(w, match.settings.difficulty), Date.now())); sfx.next(); }}
@@ -72,7 +84,7 @@ export function Xox({ onActiveChange }: { onActiveChange: (active: boolean) => v
 
 /* ------------------------------ Kurulum sahnesi ------------------------------ */
 
-function XoxSetup({ store, loading, error, onStart, onRules }: { store: XoxStore; loading: boolean; error: string; onStart: (s: XoxSettings) => void; onRules: () => void }) {
+function XoxSetup({ store, loading, error, onStart, onRules, onOnline }: { store: XoxStore; loading: boolean; error: string; onStart: (s: XoxSettings) => void; onRules: () => void; onOnline: (how: 'menu' | 'find') => void }) {
   const init = store.settings;
   const [n1, setN1] = useState(init.names[0]);
   const [n2, setN2] = useState(init.names[1]);
@@ -81,30 +93,47 @@ function XoxSetup({ store, loading, error, onStart, onRules }: { store: XoxStore
   const [target, setTarget] = useState(init.target);
   const a = n1.trim() || 'Oyuncu 1', b = n2.trim() || 'Oyuncu 2';
   const same = a.toLocaleLowerCase('tr') === b.toLocaleLowerCase('tr');
-  const go = () => { if (!same && !loading) onStart({ names: [a, b], difficulty, turnSec, target }); };
+  const [how, setHow] = useState<'local' | 'find' | 'friend'>('local');
+  const go = () => {
+    if (how === 'find') { onOnline('find'); return; }
+    if (how === 'friend') { onOnline('menu'); return; }
+    if (!same && !loading) onStart({ names: [a, b], difficulty, turnSec, target });
+  };
+  const local = how === 'local';
   const last = store.matches[0];
 
   return (
     <Scene tone="pitch" visual={<SceneArt id="xox" />} title="Futbol X-O-X" tagline="Kareyi almak için futbolcuyu bil, üçünü diz!" testid="scene-xox"
       action={{ label: 'Kurallar', onClick: onRules, testid: 'xox-rules', icon: <span aria-hidden="true">?</span> }}
-      cta={<SceneButton onClick={go} disabled={same || loading} testid="xox-start">{loading ? <span className="fx-loading">Tahta hazırlanıyor…</span> : 'Maçı başlat'}</SceneButton>}>
+      cta={<SceneButton onClick={go} disabled={local && (same || loading)} testid="xox-start">{!local ? (how === 'find' ? 'Rakip bul' : 'Devam et') : loading ? <span className="fx-loading">Tahta hazırlanıyor…</span> : 'Maçı başlat'}</SceneButton>}>
       <SceneStats items={[
         { v: POOL_INFO.players.toLocaleString('tr-TR'), l: 'Futbolcu', c: 'green' },
         { v: store.played, l: 'Oynanan maç', c: 'gold' },
         { v: last ? `${last.score[0]}-${last.score[1]}` : '–', l: 'Son maç', c: 'blue' },
       ]} />
 
-      <form className="scene-card scene-players" onSubmit={(e) => { e.preventDefault(); go(); }}>
-        <label className="p1"><span><b className="xox-mk p1">X</b> 1. oyuncu</span><input value={n1} maxLength={18} onChange={(e) => setN1(e.target.value)} placeholder="Oyuncu 1" data-testid="xox-name-0" /></label>
-        <span className="vs" aria-hidden="true">VS</span>
-        <label className="p2"><span><b className="xox-mk p2">O</b> 2. oyuncu</span><input value={n2} maxLength={18} onChange={(e) => setN2(e.target.value)} placeholder="Oyuncu 2" data-testid="xox-name-1" /></label>
-        <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
-      </form>
-      {same && <p className="err">İki oyuncuya farklı isim ver.</p>}
+      {supabaseEnabled && (
+        <SceneChoices label="Nasıl oynamak istersin?" value={how} onChange={setHow} options={[
+          { v: 'local', l: 'Aynı cihazda', sub: 'İki kişi tek telefonda', testid: 'xox-how-local' },
+          { v: 'find', l: 'Rakip bul', sub: 'Online, rastgele bir rakiple', testid: 'xox-how-find' },
+          { v: 'friend', l: 'Arkadaşınla', sub: 'Oda kur ya da kodla katıl', testid: 'xox-how-friend' },
+        ]} />
+      )}
+      {local && (
+        <>
+          <form className="scene-card scene-players" onSubmit={(e) => { e.preventDefault(); go(); }}>
+            <label className="p1"><span><b className="xox-mk p1">X</b> 1. oyuncu</span><input value={n1} maxLength={18} onChange={(e) => setN1(e.target.value)} placeholder="Oyuncu 1" data-testid="xox-name-0" /></label>
+            <span className="vs" aria-hidden="true">VS</span>
+            <label className="p2"><span><b className="xox-mk p2">O</b> 2. oyuncu</span><input value={n2} maxLength={18} onChange={(e) => setN2(e.target.value)} placeholder="Oyuncu 2" data-testid="xox-name-1" /></label>
+            <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
+          </form>
+          {same && <p className="err">İki oyuncuya farklı isim ver.</p>}
 
-      <SceneSeg label="Zorluk" options={[{ v: 'easy' as Difficulty, l: 'Kolay' }, { v: 'normal' as Difficulty, l: 'Orta' }, { v: 'hard' as Difficulty, l: 'Zor' }]} value={difficulty} onChange={setDifficulty} testid={(v) => `xox-diff-${v}`} />
-      <SceneSeg label="Hamle süresi" options={[{ v: 20, l: '20 sn' }, { v: 30, l: '30 sn' }, { v: 45, l: '45 sn' }, { v: 0, l: 'Süresiz' }]} value={turnSec} onChange={setTurnSec} testid={(v) => `xox-sec-${v}`} />
-      <SceneSeg label="Maç" options={[{ v: 1, l: 'Tek oyun' }, { v: 2, l: '2 galibiyet' }, { v: 3, l: '3 galibiyet' }]} value={target} onChange={setTarget} testid={(v) => `xox-target-${v}`} />
+          <SceneSeg label="Zorluk" options={[{ v: 'easy' as Difficulty, l: 'Kolay' }, { v: 'normal' as Difficulty, l: 'Orta' }, { v: 'hard' as Difficulty, l: 'Zor' }]} value={difficulty} onChange={setDifficulty} testid={(v) => `xox-diff-${v}`} />
+          <SceneSeg label="Hamle süresi" options={[{ v: 20, l: '20 sn' }, { v: 30, l: '30 sn' }, { v: 45, l: '45 sn' }, { v: 0, l: 'Süresiz' }]} value={turnSec} onChange={setTurnSec} testid={(v) => `xox-sec-${v}`} />
+          <SceneSeg label="Maç" options={[{ v: 1, l: 'Tek oyun' }, { v: 2, l: '2 galibiyet' }, { v: 3, l: '3 galibiyet' }]} value={target} onChange={setTarget} testid={(v) => `xox-target-${v}`} />
+        </>
+      )}
 
       <SceneSteps steps={[
         <>Solda 3 kulüp, üstte 3 kulüp ya da özellik var (milliyet, kupa, mevki).</>,
@@ -132,7 +161,7 @@ function useNow(on: boolean): number {
   return now;
 }
 
-type Flash = { fb: XoxFeedback | { kind: 'timeout'; seat: Seat } | { kind: 'pass'; seat: Seat }; n: number };
+export type Flash = { fb: XoxFeedback | { kind: 'timeout'; seat: Seat } | { kind: 'pass'; seat: Seat }; n: number };
 
 function XoxPlay({ match, setMatch, onNext, onRematch, onSetup }: {
   match: XoxMatch; setMatch: (m: XoxMatch) => void; onNext: () => void; onRematch: () => void; onSetup: () => void;
@@ -246,7 +275,7 @@ function XoxPlay({ match, setMatch, onNext, onRematch, onSetup }: {
   );
 }
 
-function Head({ c, col }: { c: XoxCat; col?: boolean }) {
+export function Head({ c, col }: { c: XoxCat; col?: boolean }) {
   return (
     <div className={`xox-head ${col ? 'col' : 'row'} k-${c.kind}`} title={catRule(c)}>
       <small>{catKind(c)}</small>
@@ -255,8 +284,10 @@ function Head({ c, col }: { c: XoxCat; col?: boolean }) {
   );
 }
 
-function FlashLine({ flash, names, g }: { flash: Flash; names: [string, string]; g: XoxMatch['game'] }) {
+/** `me`: çevrimiçide bu ekranın koltuğu ("sıra sende / rakibinde" yazılır); aynı cihazda verilmez. */
+export function FlashLine({ flash, names, g, me }: { flash: Flash; names: [string, string]; g: XoxMatch['game']; me?: Seat }) {
   const fb = flash.fb;
+  const toOpp = me === undefined ? 'Sıra rakipte.' : 'seat' in fb && fb.seat === me ? 'Sıra rakibinde.' : 'Sıra sende.';
   let cls = 'warn', body: React.ReactNode = null;
   if (fb.kind === 'correct') { cls = 'ok'; body = <><b>{fb.name}</b> doğru! Kare {names[fb.seat]} oyuncusunun.</>; }
   else if (fb.kind === 'timeout') { cls = 'bad'; body = <>Süre doldu. Sıra {names[fb.seat === 0 ? 1 : 0]} oyuncusunda.</>; }
@@ -268,22 +299,22 @@ function FlashLine({ flash, names, g }: { flash: Flash; names: [string, string];
     const r = g.board.rows[Math.floor(fb.cell / 3)], c = g.board.cols[fb.cell % 3];
     body = fb.name ? (
       <>
-        <b>{fb.name}</b> bu kareye uymuyor. Sıra rakipte.
+        <b>{fb.name}</b> bu kareye uymuyor. {toOpp}
         <span className="xox-why">
           <span className={fb.fitsRow ? 'y' : 'n'}>{fb.fitsRow ? '✓' : '✗'} {catRule(r)}</span>
           <span className={fb.fitsCol ? 'y' : 'n'}>{fb.fitsCol ? '✓' : '✗'} {catRule(c)}</span>
         </span>
       </>
     ) : fb.unknown
-      ? <>“{fb.text}” veri tabanında bulunamadı. Sıra rakipte.</>
-      : <>“{fb.text}” bu kareye uymuyor. Sıra rakipte.</>;
+      ? <>“{fb.text}” veri tabanında bulunamadı. {toOpp}</>
+      : <>“{fb.text}” bu kareye uymuyor. {toOpp}</>;
   }
   return <p className={`gf-flash xox-flash ${cls}`} role="status" data-testid="xox-flash">{body}</p>;
 }
 
 /* ---- Cevap kutusu ---- */
 
-function AnswerBox({ cell, match, world, used, onSubmit, onCancel }: {
+export function AnswerBox({ cell, match, world, used, onSubmit, onCancel }: {
   cell: number; match: XoxMatch; world: XoxWorld; used: Set<string>; onSubmit: (text: string, pickedId: string | null) => void; onCancel: () => void;
 }) {
   const pool = world.pool;
