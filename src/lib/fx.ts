@@ -122,6 +122,12 @@ export const sfx = {
   }),
   /** Yeni soru: çok hafif whoosh. */
   next: play((c) => { noise(c, { d: 0.18, v: 0.08, from: 800, to: 3500, q: 1 }); }),
+  /** Saatli Bomba: patlama (alçak gürültü + inen gümbürtü). */
+  boom: play((c) => {
+    noise(c, { d: 0.9, v: 0.5, from: 1800, to: 60, q: 0.5 });
+    tone(c, { f: 120, f2: 30, d: 0.8, type: 'sine', v: 0.55, a: 0.003 });
+    tone(c, { f: 70, f2: 25, t: 0.05, d: 1, type: 'triangle', v: 0.35 });
+  }),
   /** Geri sayım tıkı. */
   tick: play((c) => { tone(c, { f: 1500, d: 0.04, type: 'square', v: 0.05, a: 0.001 }); }),
   /** Son saniyeler: biraz daha belirgin tık. */

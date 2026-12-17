@@ -30,18 +30,19 @@ import { CareerPath } from './components/CareerPath';
 import { Crossword } from './components/Crossword';
 import { Tabu } from './components/Tabu';
 import { Xox } from './components/Xox';
+import { Bomba } from './components/Bomba';
 import { MODE_TITLE, type DuelMode } from './lib/duel/engine';
 import { DEFAULT_QUESTIONS } from './data/questions';
 import { loadDaily, saveDaily, type DailyRecord } from './data/dailyStore';
 import { dailyQuestions, istanbulDateKey } from './lib/daily';
 
-type Screen = Tab | 'yakin' | 'play' | 'end' | 'admin' | 'daily' | 'hl' | 'gf' | 'duel' | 'kp' | 'cw' | 'tabu' | 'xox';
+type Screen = Tab | 'yakin' | 'play' | 'end' | 'admin' | 'daily' | 'hl' | 'gf' | 'duel' | 'kp' | 'cw' | 'tabu' | 'xox' | 'bomba';
 const TAB_SCREENS: Screen[] = ['home', 'shop', 'profile'];
 
 /** Oyun ekranlarının ince üst çubuğundaki başlık */
 const SCREEN_TITLE: Partial<Record<Screen, string>> = {
   yakin: 'Yakın Olan Kazanır', play: 'Yakın Olan Kazanır', end: 'Oyun sonu', admin: 'Soru bankası', daily: 'Günün Meydan Okuması',
-  hl: 'Hangisi Daha Fazla?', gf: 'Gizemli Futbolcu', kp: 'Kariyer Yolu', cw: 'Çengel Bulmaca', tabu: 'Futbol Tabu', xox: 'Futbol X-O-X', duel: 'Düello',
+  hl: 'Hangisi Daha Fazla?', gf: 'Gizemli Futbolcu', kp: 'Kariyer Yolu', cw: 'Çengel Bulmaca', tabu: 'Futbol Tabu', xox: 'Futbol X-O-X', bomba: 'Saatli Bomba', duel: 'Düello',
 };
 
 interface Game {
@@ -89,6 +90,8 @@ export default function App() {
   const [tabuActive, setTabuActive] = useState(false);
   const [xoxActive, setXoxActive] = useState(false);
   const onXoxActive = useCallback((a: boolean, live?: boolean) => { setXoxActive(a); setOnlineLive(a && !!live); }, []);
+  const [bombaActive, setBombaActive] = useState(false);
+  const onBombaActive = useCallback((a: boolean, live?: boolean) => { setBombaActive(a); setOnlineLive(a && !!live); }, []);
   const [daily, setDaily] = useState<DailyRecord[]>(loadDaily);
   /** Ekranda kaç sahne/alt sayfa var (varsa ince oyun çubuğu gizlenir; geri düğmesi sahnede) */
   const [scenes, setScenes] = useState(0);
@@ -156,7 +159,7 @@ export default function App() {
 
   const scores = game ? totals(game.results) : [0, 0] as [number, number];
   const inGame = screen === 'play' && game;
-  const playing = !!inGame || (screen === 'hl' && hlActive) || (screen === 'gf' && gfActive) || (screen === 'duel' && duelActive) || (screen === 'kp' && kpActive) || (screen === 'cw' && cwActive) || (screen === 'tabu' && tabuActive) || (screen === 'xox' && xoxActive);
+  const playing = !!inGame || (screen === 'hl' && hlActive) || (screen === 'gf' && gfActive) || (screen === 'duel' && duelActive) || (screen === 'kp' && kpActive) || (screen === 'cw' && cwActive) || (screen === 'tabu' && tabuActive) || (screen === 'xox' && xoxActive) || (screen === 'bomba' && bombaActive);
 
   // Hesap başına bir kez: giriş yapan (ya da açılışta oturumu olan) hesap tanıtımı görmediyse göster.
   // Oyun sürerken araya girmez; her hesap için bu sayfada bir kez karar verilir.
@@ -222,6 +225,7 @@ export default function App() {
         {screen === 'cw' && <Crossword onActiveChange={setCwActive} />}
         {screen === 'tabu' && <Tabu onActiveChange={setTabuActive} />}
         {screen === 'xox' && <Xox onActiveChange={onXoxActive} onHome={() => setScreen('home')} />}
+        {screen === 'bomba' && <Bomba onActiveChange={onBombaActive} onHome={() => setScreen('home')} />}
         {screen === 'gf' && <Mystery defaultName={settings.names[0]} onActiveChange={setGfActive} />}
         {screen === 'hl' && <HigherLower defaultName={settings.names[0]} onActiveChange={setHlActive} />}
         {screen === 'daily' && <DailyScreen today={today} questions={todayQuestions} records={daily} initialNames={settings.names} onStart={startDaily} />}
@@ -244,8 +248,8 @@ export default function App() {
 
       {isTab && <TabBar tab={tab} onTab={setScreen} />}
 
-      <ConfirmDialog open={quitOpen} title="Oyundan çıkılsın mı?" body={screen === 'cw' ? 'İlerlemen kaydedildi; bu bulmacaya kaldığın yerden devam edebilirsin.' : (screen === 'duel' || screen === 'xox') && onlineLive ? 'Maçtan çıkarsan maçı hükmen kaybedersin; rakibin kazanır.' : screen === 'hl' ? 'Oyun burada biter; ulaştığın seri kaydedilir.' : screen === 'tabu' || screen === 'xox' ? 'Oyun yarıda kalır; skorlar kaydedilmez.' : screen === 'gf' || screen === 'duel' || screen === 'kp' ? 'Bu oyun yarıda kalır; skor kaydedilmez.' : 'Bu oyunun skoru kaydedilmeyecek.'} confirmLabel="Oyundan çık" danger
-        onCancel={() => setQuitOpen(false)} onConfirm={() => { setQuitOpen(false); setGame(null); setHlActive(false); setGfActive(false); setDuelActive(false); setKpActive(false); setCwActive(false); setTabuActive(false); setXoxActive(false); setScreen('home'); }} />
+      <ConfirmDialog open={quitOpen} title="Oyundan çıkılsın mı?" body={screen === 'cw' ? 'İlerlemen kaydedildi; bu bulmacaya kaldığın yerden devam edebilirsin.' : (screen === 'duel' || screen === 'xox' || screen === 'bomba') && onlineLive ? 'Maçtan çıkarsan maçı hükmen kaybedersin; rakibin kazanır.' : screen === 'hl' ? 'Oyun burada biter; ulaştığın seri kaydedilir.' : screen === 'tabu' || screen === 'xox' || screen === 'bomba' ? 'Oyun yarıda kalır; skorlar kaydedilmez.' : screen === 'gf' || screen === 'duel' || screen === 'kp' ? 'Bu oyun yarıda kalır; skor kaydedilmez.' : 'Bu oyunun skoru kaydedilmeyecek.'} confirmLabel="Oyundan çık" danger
+        onCancel={() => setQuitOpen(false)} onConfirm={() => { setQuitOpen(false); setGame(null); setHlActive(false); setGfActive(false); setDuelActive(false); setKpActive(false); setCwActive(false); setTabuActive(false); setXoxActive(false); setBombaActive(false); setScreen('home'); }} />
       <AuthDialog />
       <RewardToasts />
       {/* Oyun sürerken karşılama penceresi araya girmesin; oyun bitince açılır */}

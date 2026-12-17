@@ -2,7 +2,7 @@
  * Mod görselleri: ana sayfa kart simgeleri ve sahne üst görselleri.
  * Yalnızca soyut şekil ve tipografi; futbolcu fotoğrafı, avatar, silüet, arma ya da forma YOK.
  */
-export type ModeId = 'hl' | 'gf' | 'kp' | 'cw' | 'yakin' | 'teams' | 'teamNat' | 'online' | 'tabu' | 'xox';
+export type ModeId = 'hl' | 'gf' | 'kp' | 'cw' | 'yakin' | 'teams' | 'teamNat' | 'online' | 'tabu' | 'xox' | 'bomba';
 
 /* ------------------------------ Ana sayfa simgeleri ------------------------------ */
 
@@ -26,6 +26,8 @@ export function ModeIcon({ id }: { id: ModeId }) {
       return <span className="mi mi-magenta"><svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><path d="M5 8a4 4 0 0 1 4-4h10l8 8v11a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4z" /><path d="M10 13h8M10 18h11" opacity=".55" /><circle cx="22.5" cy="22.5" r="6.5" fill="#fff" /><path d="M18 27l9-9" /></svg></span>;
     case 'xox':
       return <span className="mi mi-pitch mi-xox">{['X', 'O', '', '', 'X', 'O', '', '', 'X'].map((m, i) => <i key={i} className={m === 'X' ? 'x' : m === 'O' ? 'o' : ''}>{m}</i>)}</span>;
+    case 'bomba':
+      return <span className="mi mi-ember"><svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="14" cy="19" r="9" fill="currentColor" stroke="none" /><path d="M20 11l2.5-2.5" /><path d="M22.5 8.5c1-2.5 3-2.5 4-4" /><path d="M27 8l2 .5M26 3.5l1.5-1.5" opacity=".7" /><circle cx="11" cy="16" r="2.2" fill="#fff" stroke="none" opacity=".6" /></svg></span>;
     case 'online':
       return <span className="mi mi-dark"><svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round"><circle cx="16" cy="16" r="3" /><path d="M9.5 9.5a9 9 0 0 0 0 13M22.5 9.5a9 9 0 0 1 0 13M5.5 5.5a14.5 14.5 0 0 0 0 21M26.5 5.5a14.5 14.5 0 0 1 0 21" /></svg></span>;
   }
@@ -80,6 +82,17 @@ export function SceneArt({ id }: { id: ModeId }) {
         </div>
       );
     }
+    case 'bomba':
+      return (
+        <>
+          <span className="sa-bname p1 bob2">Milan</span>
+          <div className="sa-bomb bob">
+            <svg width="110" height="110" viewBox="0 0 120 120" aria-hidden="true"><path d="M78 30 C 88 12, 104 18, 100 6" fill="none" stroke="#ffd8a8" strokeWidth="5" strokeLinecap="round" /><rect x="66" y="26" width="18" height="14" rx="3" transform="rotate(35 75 33)" fill="#495057" /><circle cx="56" cy="68" r="40" fill="#212529" /><circle cx="42" cy="54" r="10" fill="#fff" opacity=".25" /></svg>
+            <i className="sa-bclock">7,4</i>
+          </div>
+          <span className="sa-bname p2 bob">Real Madrid</span>
+        </>
+      );
     case 'online':
       return <div className="bob"><svg width="120" height="120" viewBox="0 0 120 120" fill="none" stroke="#5fe0b5" strokeWidth="4" strokeLinecap="round"><circle cx="60" cy="60" r="12" fill="#5fe0b5" stroke="none" /><path d="M38 38a31 31 0 0 0 0 44M82 38a31 31 0 0 1 0 44" /><path d="M24 24a51 51 0 0 0 0 72M96 24a51 51 0 0 1 0 72" opacity=".6" /></svg></div>;
   }

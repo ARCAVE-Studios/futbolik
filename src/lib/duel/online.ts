@@ -28,11 +28,11 @@ import { NO_LOOK, cleanLook, type Look } from '../../data/shop';
 import { validFreezeFields } from '../jokers';
 
 /**
- * Oda modları: iki düello modu + "Yakın Olan Kazanır" (sayı tahmini) + Futbol X-O-X. Veri tabanındaki duel_rooms.mode ile
- * aynı (xox: supabase/migrations/008_xox_rooms.sql).
+ * Oda modları: iki düello modu + "Yakın Olan Kazanır" (sayı tahmini) + Futbol X-O-X + Saatli Bomba. Veri tabanındaki
+ * duel_rooms.mode ile aynı (xox: supabase/migrations/008_xox_rooms.sql, bomba: 011_bomba_rooms.sql).
  */
-export type RoomMode = DuelMode | 'yakin' | 'xox';
-export const ROOM_MODES: readonly RoomMode[] = ['teams', 'teamNat', 'yakin', 'xox'];
+export type RoomMode = DuelMode | 'yakin' | 'xox' | 'bomba';
+export const ROOM_MODES: readonly RoomMode[] = ['teams', 'teamNat', 'yakin', 'xox', 'bomba'];
 
 /** Çevrimiçi oturumun her oyundan beklediği en temel durum alanları */
 export interface NetGameState {
