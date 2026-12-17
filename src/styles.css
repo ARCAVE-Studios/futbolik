@@ -1657,3 +1657,85 @@ svg.acct-av{background:none}
 .xox-online [data-testid="xox-wait"] b{color:inherit}
 @media(prefers-reduced-motion:reduce){.xox-cell.mark,.xox-cell.win,.xox-end,.xox-cell.opp-sel{animation:none}}
 .xox-lb-pct{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
+
+/* ------------------------------ Saatli Bomba ------------------------------ */
+.tone-ember{--tone:#d9480f;--ink2:#b5390a;--tint:#fff0e6}
+.tone-ember .scene-hero{background:radial-gradient(420px 220px at 50% 25%,#ff922b,transparent),#d9480f}
+.tone-ember .scene-btn{background:#d9480f;box-shadow:0 10px 22px #d9480f55}
+.tone-ember .scene-btn:disabled{background:#cfd9e3;box-shadow:none}
+.mi-ember{background:#fff0e6;color:#d9480f}
+.mode-card.star.mc-bomba{background:linear-gradient(120deg,#c92a2a,#f76707);border-color:#c92a2a;box-shadow:0 10px 24px #d9480f40}
+.mode-card.star.mc-bomba .mi-ember{background:#ffffff26;color:#fff}
+.mode-card.star.mc-bomba .chev{color:#ffe3d1}
+
+/* sahne görseli */
+.sa-bomb{position:relative;display:grid;place-items:center}
+.sa-bomb svg{filter:drop-shadow(0 8px 14px #0005)}
+.sa-bclock{position:absolute;bottom:22px;left:50%;transform:translateX(-62%);font:800 18px/1 "Barlow Condensed",sans-serif;font-style:normal;color:#ff8787;letter-spacing:.04em}
+.sa-bname{font:800 13px/1 system-ui,sans-serif;padding:7px 10px;border-radius:999px;background:#fff;align-self:center}
+.sa-bname.p1{color:var(--p1)}.sa-bname.p2{color:var(--p2)}
+
+/* oyun */
+.bomba{display:flex;flex-direction:column;gap:12px;padding-bottom:24px}
+.bb-score{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:stretch}
+.bb-side{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:9px 10px;border-radius:16px;background:#fff;border:1px solid var(--line);min-width:0;transition:box-shadow .2s,transform .2s}
+.bb-side.p2{align-items:flex-end;text-align:right}
+.bb-name{font-weight:700;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bb-name small{color:var(--muted);font-weight:600}
+.bb-pts{display:flex;gap:4px}
+.bb-pts i{width:10px;height:10px;border-radius:50%;background:#e3e8ef}
+.bb-side.p1 .bb-pts i.on{background:var(--p1)}.bb-side.p2 .bb-pts i.on{background:var(--p2)}
+.bb-clock{font:800 26px/1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;color:var(--muted)}
+.bb-side.on .bb-clock{color:var(--ink)}
+.bb-clock.low{color:var(--danger)!important;animation:bbPulse .5s ease-in-out infinite alternate}
+.bb-side.on.p1{box-shadow:0 0 0 3px var(--p1);transform:translateY(-1px)}
+.bb-side.on.p2{box-shadow:0 0 0 3px var(--p2);transform:translateY(-1px)}
+.bb-side.lost{background:#fff0f0;border-color:#ffc9c9}
+.bb-mid{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.bb-mid b{font-size:14px}.bb-mid small{color:var(--muted);font-size:12px;max-width:72px;line-height:1.25}
+.bb-crit{padding:14px 14px 16px;border-radius:18px;background:linear-gradient(160deg,#fff,#fff4ec);border:1px solid #ffd8bf;text-align:center}
+.bb-crit h2{margin:8px 0 0;font-size:19px;line-height:1.3;color:#1f2a37}
+.bb-chips{display:flex;flex-wrap:wrap;justify-content:center;gap:6px}
+.bb-arena{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;min-height:150px}
+.bb-bomb{--heat:0;transition:transform .45s cubic-bezier(.3,1.4,.5,1);animation:bbShake calc(1s - var(--heat) * .85s) ease-in-out infinite}
+.bb-arena.p1 .bb-bomb{transform:translateX(-26%) rotate(-8deg)}
+.bb-arena.p2 .bb-bomb{transform:translateX(26%) rotate(8deg) scaleX(-1)}
+.bb-body{fill:#212529}
+.bb-shine{fill:#fff;opacity:.22}
+.bb-cap{fill:#495057}
+.bb-fuse{stroke:#c9a27a;transition:stroke-dasharray .2s linear}
+.bb-bomb svg{overflow:visible;filter:drop-shadow(0 6px 10px #0003) drop-shadow(0 0 calc(var(--heat) * 22px) #ff6b00)}
+.bb-bomb.gone{visibility:hidden;animation:none}
+.bb-boom{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+.bb-boom b{font:900 64px/1 "Barlow Condensed",sans-serif;color:#fff;letter-spacing:.04em;padding:14px 30px;border-radius:999px;background:radial-gradient(circle,#ffd43b 0,#ff922b 45%,#e03131 100%);box-shadow:0 0 0 10px #ff922b55,0 0 60px #ff6b00;animation:bbBoom .6s cubic-bezier(.2,1.6,.4,1) both}
+.bb-who{margin:0;font-size:16px}
+.bb-who b.p1{color:var(--p1)}.bb-who b.p2{color:var(--p2)}
+.bb-flash{margin:0}
+.bb-answer{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px;border-width:2px}
+.bb-answer.p1{border-color:var(--p1)}.bb-answer.p2{border-color:var(--p2)}
+.bb-answer .bb-label{flex-basis:100%;font-weight:700;font-size:14px}
+.bb-answer .gf-input-wrap{flex:1;min-width:0}
+.bb-answer .btn{flex:none}
+.bb-wait{margin:0;padding:12px;border-radius:14px;background:#fff;border:1px dashed var(--line);text-align:center}
+.bb-wait.p1 b{color:var(--p1)}.bb-wait.p2 b{color:var(--p2)}
+.bb-chain{padding:10px 12px;border-radius:14px;background:#fff;border:1px solid var(--line)}
+.bb-chain h3{margin:0 0 6px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+.bb-chain h3 small{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:999px;background:var(--tint);color:var(--ink2);font-size:12px;margin-left:4px}
+.bb-chain ol{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}
+.bb-chain li{padding:5px 10px;border-radius:999px;font-weight:600;font-size:14px;color:#fff}
+.bb-chain li.p1{background:var(--p1)}.bb-chain li.p2{background:var(--p2)}
+.bb-chain li:first-child{animation:bbPop .35s ease both}
+.bb-end{text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px;border-top:5px solid var(--line)}
+.bb-end.p1{border-top-color:var(--p1)}.bb-end.p2{border-top-color:var(--p2)}
+.bb-end h2{margin:4px 0 0}
+.bb-end p{margin:0}
+.bb-score-line b{font:800 24px/1 "Barlow Condensed",sans-serif}
+.bb-samples{width:100%;padding:8px 10px;border-radius:12px;background:var(--tint,#f4f6f8)}
+.bb-samples small{font-weight:700;color:var(--muted)}
+.bb-samples p{margin:4px 0 0;font-size:14px}
+.bomba.boomed .bb-crit{border-color:#ffa8a8}
+@keyframes bbShake{0%,100%{rotate:0deg}25%{rotate:calc(var(--heat) * -7deg)}75%{rotate:calc(var(--heat) * 7deg)}}
+@keyframes bbPulse{from{opacity:1}to{opacity:.55}}
+@keyframes bbBoom{from{transform:scale(.2);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes bbPop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
+@media(prefers-reduced-motion:reduce){.bb-bomb,.bb-boom b,.bb-chain li:first-child,.bb-clock.low{animation:none}}
