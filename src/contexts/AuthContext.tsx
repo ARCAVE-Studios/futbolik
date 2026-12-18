@@ -10,7 +10,7 @@ import type { User } from '@supabase/supabase-js';
 import { getSupabase, supabaseEnabled } from '../lib/supabase';
 import { cleanAvatarId, cleanTeamId } from '../data/profileOptions';
 import type { AccountIntro } from '../lib/onboarding';
-import { KVKK_VERSION } from '../lib/legal';
+import { KVKK_VERSION, TERMS_VERSION } from '../lib/legal';
 
 export interface AuthUser {
   id: string;
@@ -305,7 +305,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         email: email.trim(),
         password,
         // handle_new_user tetikleyicisi profil adını full_name / name alanından alır
-        options: { data: { full_name: display, name: display, nickname: display, kvkk_ack: KVKK_VERSION }, emailRedirectTo: returnUrl() },
+        options: { data: { full_name: display, name: display, nickname: display, kvkk_ack: KVKK_VERSION, terms_ack: TERMS_VERSION }, emailRedirectTo: returnUrl() },
       });
       if (e) return { ok: false, message: authErrorText(e) };
       // E-posta doğrulaması açıkken var olan bir adresle kayıt, kimliksiz sahte kullanıcı döndürür
