@@ -185,7 +185,41 @@ export function ProfileScreen({ history, onClearHistory }: { history: GameRecord
         </section>
       )}
       {legal && <LegalModal doc={legal} onClose={() => setLegal(null)} />}
+      {auth.enabled && auth.user && <DeleteAccount />}
       <p className="prof-foot">futbolik · ARCAVE Studios · <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a><br />Veriler bağlantısı verilen kaynaklardan elle derlenmiştir; canlı veri bağlantısı yoktur.</p>
     </div>
+  );
+}
+
+/** Profil sekmesinin en altındaki “Hesabımı Sil” düğmesi ve onay penceresi (App Store / Google Play zorunluluğu). */
+function DeleteAccount() {
+  const { deleteAccount } = useAuth();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const close = () => { if (!busy) { setOpen(false); setErr(''); } };
+  return (
+    <>
+      <button type="button" className="btn danger prof-delete" onClick={() => setOpen(true)} data-testid="delete-account">Hesabımı Sil</button>
+      {open && (
+        <div className="modal-back" onClick={close}>
+          <div className="modal small del-confirm" role="alertdialog" aria-modal="true" aria-labelledby="del-title" onClick={(ev) => ev.stopPropagation()} data-testid="delete-confirm">
+            <h3 id="del-title">Hesabımı Sil</h3>
+            <p>Hesabını silmek istediğine emin misin? Bu işlem geri alınamaz. Tüm verilerin silinecek.</p>
+            {err && <p className="err small">{err}</p>}
+            <div className="row end">
+              <button type="button" className="btn ghost" onClick={close} disabled={busy} autoFocus>Vazgeç</button>
+              <button type="button" className="btn danger" disabled={busy} data-testid="delete-ok"
+                onClick={async () => {
+                  setBusy(true); setErr('');
+                  const r = await deleteAccount();
+                  setBusy(false);
+                  if (r.ok) setOpen(false); else setErr(r.message);
+                }}>{busy ? 'Siliniyor…' : 'Evet, hesabımı sil'}</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
   );
 }

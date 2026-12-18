@@ -200,9 +200,9 @@ function TermsText() {
 
       <H>7. Hesabın silinmesi ve sona erme</H>
       <p>
-        Hesabını dilediğin zaman silebilirsin: hesabına kayıtlı e-posta adresinden <Mail /> adresine “hesabımı silin”
-        diye yazman yeterli. Talebin en geç 30 gün içinde yerine getirilir; hesabın, skorların, oyun içi öğelerin ve
-        profil bilgilerin silinir ya da anonim hâle getirilir. Silinen hesap ve içindeki sanal öğeler geri
+        Hesabını dilediğin zaman Profil sekmesindeki “Hesabımı Sil” düğmesiyle hemen silebilirsin; hesabın, skorların,
+        oyun içi öğelerin ve profil bilgilerin kalıcı olarak silinir. Dilersen kayıtlı e-posta adresinden <Mail />
+        adresine “hesabımı silin” diye de yazabilirsin; bu talep en geç 30 gün içinde yerine getirilir. Silinen hesap ve içindeki sanal öğeler geri
         getirilemez. Bu koşulları ciddi biçimde ihlal eden hesapları kapatma hakkımız saklıdır.
       </p>
 
@@ -280,8 +280,9 @@ function PrivacyText() {
 
       <H>5. Saklama süresi ve hesap silme</H>
       <p>
-        Verilerin hesabın açık olduğu sürece saklanır. Hesabını ve tüm verilerini silmek için kayıtlı e-posta
-        adresinden <Mail /> adresine yazman yeterli; talebin en geç 30 gün içinde yerine getirilir. Cihazındaki
+        Verilerin hesabın açık olduğu sürece saklanır. Hesabını ve tüm verilerini Profil sekmesindeki “Hesabımı Sil”
+        düğmesiyle hemen silebilir ya da kayıtlı e-posta adresinden <Mail /> adresine yazabilirsin; e-postayla gelen
+        talepler en geç 30 gün içinde yerine getirilir. Cihazındaki
         misafir verilerini tarayıcı verilerini temizleyerek veya Profil sekmesindeki “Temizle” ile silebilirsin.
       </p>
 
