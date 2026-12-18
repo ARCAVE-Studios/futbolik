@@ -42,6 +42,7 @@ Kurulum (bir kez):
 1. Supabase → SQL Editor: `supabase/migrations/001_auth_leaderboards.sql` dosyasını çalıştır.
 2. Authentication → Sign In / Providers → Google'ı aç (Google Cloud'daki OAuth istemcisinin yönlendirme adresi: `https://mcvqjpskxwnfbbncfomv.supabase.co/auth/v1/callback`).
 3. Authentication → URL Configuration: Site URL ve Redirect URLs'e sitenin adresini (ör. Vercel alan adı) ve yerelde denemek için `http://localhost:5173` ekle.
+4. Diğer betikler (002–011) çalıştırıldıktan sonra en son `supabase/migrations/012_rls_audit.sql`: yetkileri tek yerde yeniden kurar (ziyaretçiler ve diğer oyuncular `profiles` tablosunda yalnızca ad/avatar/takım/görünüm sütunlarını okur; altın, elmas, joker ve giriş serisi gizli kalır), bundan sonra oluşturulacak tablo ve fonksiyonların kendiliğinden istemciye açılmasını kapatır ve sonunda bir denetim çalıştırır: RLS'i kapalı tablo ya da açıkta kalan kişisel sütun varsa hata verip hiçbir şeyi değiştirmez. Yeni bir betik eklenince 012'yi yeniden çalıştırmak güvenlidir.
 
 ## Online oda (oda kodu ile): düellolar ve Yakın Olan Kazanır
 
