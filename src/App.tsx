@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { GameSettings, Question, RoundResult, GameRecord } from './types';
 import { CATEGORIES, DIFFICULTIES } from './types';
-import { loadQuestions, saveQuestions, resetQuestions, loadHistory, addHistory, clearHistory } from './data/repository';
+import { loadQuestions, loadHistory, addHistory, clearHistory } from './data/repository';
 import { pickQuestions, scoreRound, totals } from './lib/game';
 import { StartScreen } from './components/StartScreen';
 import { PlayScreen, type Phase } from './components/PlayScreen';
 import { EndScreen } from './components/EndScreen';
-import { Admin } from './components/Admin';
 import { Scoreboard, ConfirmDialog, SoundToggle } from './components/common';
 import { AuthDialog } from './components/AuthDialog';
 import { ProfileSetup } from './components/ProfileSetup';
@@ -36,12 +35,12 @@ import { DEFAULT_QUESTIONS } from './data/questions';
 import { loadDaily, saveDaily, type DailyRecord } from './data/dailyStore';
 import { dailyQuestions, istanbulDateKey } from './lib/daily';
 
-type Screen = Tab | 'yakin' | 'play' | 'end' | 'admin' | 'daily' | 'hl' | 'gf' | 'duel' | 'kp' | 'cw' | 'tabu' | 'xox' | 'bomba';
+type Screen = Tab | 'yakin' | 'play' | 'end' | 'daily' | 'hl' | 'gf' | 'duel' | 'kp' | 'cw' | 'tabu' | 'xox' | 'bomba';
 const TAB_SCREENS: Screen[] = ['home', 'shop', 'profile'];
 
 /** Oyun ekranlarının ince üst çubuğundaki başlık */
 const SCREEN_TITLE: Partial<Record<Screen, string>> = {
-  yakin: 'Yakın Olan Kazanır', play: 'Yakın Olan Kazanır', end: 'Oyun sonu', admin: 'Soru bankası', daily: 'Günün Meydan Okuması',
+  yakin: 'Yakın Olan Kazanır', play: 'Yakın Olan Kazanır', end: 'Oyun sonu', daily: 'Günün Meydan Okuması',
   hl: 'Hangisi Daha Fazla?', gf: 'Gizemli Futbolcu', kp: 'Kariyer Yolu', cw: 'Çengel Bulmaca', tabu: 'Futbol Tabu', xox: 'Futbol X-O-X', bomba: 'Saatli Bomba', duel: 'Düello',
 };
 
@@ -67,7 +66,7 @@ function loadSettings(): GameSettings {
 }
 
 export default function App() {
-  const [bank, setBank] = useState<Question[]>(loadQuestions);
+  const [bank] = useState<Question[]>(loadQuestions);
   const [history, setHistory] = useState<GameRecord[]>(loadHistory);
   const [settings, setSettings] = useState<GameSettings>(loadSettings);
   // Davet bağlantısı (?oda=KOD) ya da Google girişinden dönüş: doğrudan çevrimiçi düelloya git
@@ -155,8 +154,6 @@ export default function App() {
     } else setGame({ ...game, index: game.index + 1, phase: 'guess0' });
   };
 
-  const updateBank = (qs: Question[], removed: string[] = []) => { setBank(qs); saveQuestions(qs, removed); };
-
   const scores = game ? totals(game.results) : [0, 0] as [number, number];
   const inGame = screen === 'play' && game;
   const playing = !!inGame || (screen === 'hl' && hlActive) || (screen === 'gf' && gfActive) || (screen === 'duel' && duelActive) || (screen === 'kp' && kpActive) || (screen === 'cw' && cwActive) || (screen === 'tabu' && tabuActive) || (screen === 'xox' && xoxActive) || (screen === 'bomba' && bombaActive);
@@ -188,7 +185,7 @@ export default function App() {
   }, [uid, auth.ready, auth.introSeen, auth.user?.createdAt, auth.markIntroSeen, onlineIntent, playing, onboarding]);
   const isTab = TAB_SCREENS.includes(screen);
   const tab: Tab = isTab ? (screen as Tab) : 'home';
-  const back = () => { if (playing) { setQuitOpen(true); return; } setScreen(screen === 'admin' ? 'profile' : 'home'); };
+  const back = () => { if (playing) { setQuitOpen(true); return; } setScreen('home'); };
   const openMode = (id: ModeId) => {
     if (id === 'teams' || id === 'teamNat') { setOnlineIntent(null); setDuelMode(id); setScreen('duel'); return; }
     if (id === 'online') { setOnlineIntent({ code: null, mode: 'yakin' }); setScreen('duel'); return; }
@@ -217,7 +214,7 @@ export default function App() {
 
       <main className="screen" key={screen}>
         {screen === 'home' && <HomeScreen onOpen={openMode} onDaily={() => setScreen('daily')} dailyDone={daily.some((r) => r.date === today)} online={supabaseEnabled} />}
-        {screen === 'profile' && <ProfileScreen history={history} onClearHistory={() => { clearHistory(); setHistory([]); }} onAdmin={() => setScreen('admin')} />}
+        {screen === 'profile' && <ProfileScreen history={history} onClearHistory={() => { clearHistory(); setHistory([]); }} />}
         {screen === 'yakin' && <StartScreen bank={bank} initial={settings} onStart={start}
           onOnline={supabaseEnabled ? () => { setOnlineIntent({ code: null, mode: 'yakin' }); setScreen('duel'); } : undefined} />}
         {screen === 'duel' && <Duel key={duelMode + (onlineIntent?.mode || '')} mode={duelMode} roomMode={onlineIntent?.mode} defaultNames={settings.names} startOnline={!!onlineIntent} joinCode={onlineIntent?.code} onActiveChange={onDuelActive} onHome={() => setScreen('home')} />}
@@ -243,7 +240,6 @@ export default function App() {
           </>
         )}
         {screen === 'shop' && <Shop />}
-        {screen === 'admin' && <Admin bank={bank} onChange={updateBank} onReset={() => setBank(resetQuestions())} />}
       </main>
 
       {isTab && <TabBar tab={tab} onTab={setScreen} />}
