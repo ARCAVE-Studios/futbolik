@@ -9,6 +9,7 @@ import { EndScreen } from './components/EndScreen';
 import { Scoreboard, ConfirmDialog, SoundToggle } from './components/common';
 import { AuthDialog } from './components/AuthDialog';
 import { ProfileSetup } from './components/ProfileSetup';
+import { NicknameDialog } from './components/NicknameDialog';
 import { Onboarding } from './components/Onboarding';
 import { accountOnboarding, hasStoredSession, rememberAccountSeen, shouldShowOnboarding } from './lib/onboarding';
 import { DailyJokerDialog } from './components/Jokers';
@@ -250,6 +251,7 @@ export default function App() {
       <RewardToasts />
       {/* Oyun sürerken karşılama penceresi araya girmesin; oyun bitince açılır */}
       <ProfileSetup hidden={playing || onboarding} />
+      <NicknameDialog hidden={playing || onboarding} />
       {/* Günlük joker: oyun sürerken ya da giriş/profil penceresi açıkken araya girmez */}
       <DailyJokerDialog blocked={playing || onboarding || !!auth.dialog || !!auth.profileDialog || quitOpen} />
       {onboarding && <Onboarding online={supabaseEnabled} uid={uid} onDone={() => { if (uid) void auth.markIntroSeen(); setOnboarding(false); setScreen('home'); }} />}
