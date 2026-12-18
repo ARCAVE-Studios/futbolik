@@ -7,7 +7,7 @@
  */
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { MIN_PASSWORD, useAuth, type AuthView } from '../contexts/AuthContext';
-import { LegalModal } from './Legal';
+import { LegalModal, type LegalDoc } from './Legal';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Görünümler arasında geçerken (giriş ↔ kayıt ↔ şifremi unuttum) yazılan e-posta kaybolmasın */
@@ -40,7 +40,7 @@ function AuthDialogBody({ view }: { view: AuthView }) {
   const [info, setInfo] = useState('');
   const [done, setDone] = useState(false);
   const [kvkk, setKvkk] = useState(false);
-  const [legal, setLegal] = useState(false);
+  const [legal, setLegal] = useState<LegalDoc | null>(null);
   const first = useRef<HTMLInputElement>(null);
 
   useEffect(() => { first.current?.focus(); }, []);
@@ -130,7 +130,7 @@ function AuthDialogBody({ view }: { view: AuthView }) {
               </div>
             )}
 
-            {view === 'signup' && <KvkkCheck checked={kvkk} onChange={setKvkk} onOpen={() => setLegal(true)} />}
+            {view === 'signup' && <KvkkCheck checked={kvkk} onChange={setKvkk} onOpen={setLegal} />}
 
             {err && <p className="err" role="alert" data-testid="auth-error">{err}</p>}
 
@@ -156,25 +156,26 @@ function AuthDialogBody({ view }: { view: AuthView }) {
               <GoogleMark /> Google ile devam et
             </button>
             {view === 'signin' && (
-              <p className="muted small auth-note">Google ile ilk kez giriş yapıyorsan hesabın oluşturulur; devam ederek <button type="button" className="legal-link" onClick={() => setLegal(true)}>KVKK Aydınlatma Metni</button>’ni okuduğunu kabul edersin.</p>
+              <p className="muted small auth-note">Google ile ilk kez giriş yapıyorsan hesabın oluşturulur; devam ederek <button type="button" className="legal-link" onClick={() => setLegal('kosullar')}>Kullanım Koşulları</button>’nı kabul etmiş ve <button type="button" className="legal-link" onClick={() => setLegal('kvkk')}>KVKK Aydınlatma Metni</button>’ni okumuş olursun.</p>
             )}
             <p className="muted small auth-note">Bir kez giriş yapman yeterli: bu cihazda “Çıkış yap” diyene kadar oturumun açık kalır.</p>
           </>
         )}
       </div>
-      {legal && <LegalModal doc="kvkk" onClose={() => setLegal(false)} />}
+      {legal && <LegalModal doc={legal} onClose={() => setLegal(null)} />}
     </div>
   );
 }
 
-const KVKK_ERR = 'Devam etmek için KVKK Aydınlatma Metni’ni okuduğunu onayla.';
+const KVKK_ERR = 'Devam etmek için Kullanım Koşulları’nı kabul et ve KVKK Aydınlatma Metni’ni okuduğunu onayla.';
 
-function KvkkCheck({ checked, onChange, onOpen }: { checked: boolean; onChange: (v: boolean) => void; onOpen: () => void }) {
+function KvkkCheck({ checked, onChange, onOpen }: { checked: boolean; onChange: (v: boolean) => void; onOpen: (doc: LegalDoc) => void }) {
   return (
     <label className="legal-check" data-testid="auth-kvkk">
       <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} data-testid="auth-kvkk-box" />
       <span>
-        <button type="button" className="legal-link" onClick={(e) => { e.preventDefault(); onOpen(); }} data-testid="auth-kvkk-open">KVKK Aydınlatma Metni</button>’ni okudum ve anladım.
+        <button type="button" className="legal-link" onClick={(e) => { e.preventDefault(); onOpen('kosullar'); }} data-testid="auth-terms-open">Kullanım Koşulları</button>’nı kabul ediyorum,{' '}
+        <button type="button" className="legal-link" onClick={(e) => { e.preventDefault(); onOpen('kvkk'); }} data-testid="auth-kvkk-open">KVKK Aydınlatma Metni</button>’ni okudum ve anladım.
       </span>
     </label>
   );

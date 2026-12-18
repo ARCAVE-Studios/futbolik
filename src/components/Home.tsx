@@ -160,6 +160,12 @@ export function ProfileScreen({ history, onClearHistory }: { history: GameRecord
         <button type="button" className="prof-link" onClick={() => setLegal('kvkk')} data-testid="prof-kvkk">
           <span><b>KVKK Aydınlatma Metni</b><small>Kişisel verilerin nasıl işlenir</small></span><i aria-hidden="true">›</i>
         </button>
+        <button type="button" className="prof-link" onClick={() => setLegal('gizlilik')} data-testid="prof-privacy">
+          <span><b>Gizlilik Politikası</b><small>Hangi verileri topluyoruz, nerede saklıyoruz</small></span><i aria-hidden="true">›</i>
+        </button>
+        <button type="button" className="prof-link" onClick={() => setLegal('kosullar')} data-testid="prof-terms">
+          <span><b>Kullanım Koşulları</b><small>Kurallar, hesap silme, sorumluluk</small></span><i aria-hidden="true">›</i>
+        </button>
       </section>
 
       {history.length > 0 && (

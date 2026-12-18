@@ -35,6 +35,7 @@ import { MODE_TITLE, type DuelMode } from './lib/duel/engine';
 import { DEFAULT_QUESTIONS } from './data/questions';
 import { loadDaily, saveDaily, type DailyRecord } from './data/dailyStore';
 import { dailyQuestions, istanbulDateKey } from './lib/daily';
+import { LegalModal, legalDocFromUrl, type LegalDoc } from './components/Legal';
 
 type Screen = Tab | 'yakin' | 'play' | 'end' | 'daily' | 'hl' | 'gf' | 'duel' | 'kp' | 'cw' | 'tabu' | 'xox' | 'bomba';
 const TAB_SCREENS: Screen[] = ['home', 'shop', 'profile'];
@@ -75,7 +76,9 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>(onlineIntent ? 'duel' : 'home');
   // Oyun modları tanıtımı. Giriş yapmamışsa: yeni kurulumda. Cihazda oturum varsa karar hesaptan gelir (aşağıda).
   // Davet bağlantısıyla gelene doğrudan oyunu açarız.
-  const [onboarding, setOnboarding] = useState(() => !onlineIntent && !(supabaseEnabled && hasStoredSession()) && shouldShowOnboarding());
+  // Mağaza listelemeleri için paylaşılabilir yasal metin bağlantısı: ?yasal=gizlilik | kosullar | kvkk | iletisim
+  const [legalLink, setLegalLink] = useState<LegalDoc | null>(legalDocFromUrl);
+  const [onboarding, setOnboarding] = useState(() => !onlineIntent && !legalDocFromUrl() && !(supabaseEnabled && hasStoredSession()) && shouldShowOnboarding());
   const [game, setGame] = useState<Game | null>(null);
   const [quitOpen, setQuitOpen] = useState(false);
   const [hlActive, setHlActive] = useState(false);
@@ -255,6 +258,10 @@ export default function App() {
       {/* Günlük joker: oyun sürerken ya da giriş/profil penceresi açıkken araya girmez */}
       <DailyJokerDialog blocked={playing || onboarding || !!auth.dialog || !!auth.profileDialog || quitOpen} />
       {onboarding && <Onboarding online={supabaseEnabled} uid={uid} onDone={() => { if (uid) void auth.markIntroSeen(); setOnboarding(false); setScreen('home'); }} />}
+      {legalLink && <LegalModal doc={legalLink} onClose={() => {
+        setLegalLink(null);
+        try { const u = new URL(window.location.href); u.searchParams.delete('yasal'); window.history.replaceState(null, '', u.toString()); } catch { /* yoksay */ }
+      }} />}
     </div>
     </SceneContext.Provider>
   );
