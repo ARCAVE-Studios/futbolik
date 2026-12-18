@@ -7,6 +7,7 @@
  */
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { MIN_PASSWORD, useAuth, type AuthView } from '../contexts/AuthContext';
+import { LegalModal } from './Legal';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 /** Görünümler arasında geçerken (giriş ↔ kayıt ↔ şifremi unuttum) yazılan e-posta kaybolmasın */
@@ -38,14 +39,16 @@ function AuthDialogBody({ view }: { view: AuthView }) {
   const [err, setErr] = useState(authError);
   const [info, setInfo] = useState('');
   const [done, setDone] = useState(false);
+  const [kvkk, setKvkk] = useState(false);
+  const [legal, setLegal] = useState(false);
   const first = useRef<HTMLInputElement>(null);
 
   useEffect(() => { first.current?.focus(); }, []);
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !busy) closeDialog(); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !busy && !legal) closeDialog(); };
     document.addEventListener('keydown', esc);
     return () => document.removeEventListener('keydown', esc);
-  }, [busy, closeDialog]);
+  }, [busy, closeDialog, legal]);
   useEffect(() => { lastEmail = email; }, [email]);
 
   const go = (v: AuthView) => { if (!busy) openDialog(v); };
@@ -60,6 +63,7 @@ function AuthDialogBody({ view }: { view: AuthView }) {
       if (password.length < MIN_PASSWORD) { setErr(`Şifre en az ${MIN_PASSWORD} karakter olmalı.`); return; }
       if (password !== password2) { setErr('Şifreler birbiriyle aynı değil.'); return; }
     }
+    if (view === 'signup' && !kvkk) { setErr(KVKK_ERR); return; }
     if (view === 'signin' && !password) { setErr('Şifreni gir.'); return; }
     setBusy(true);
     const r = view === 'signin' ? await signInWithEmail(email, password)
@@ -126,6 +130,8 @@ function AuthDialogBody({ view }: { view: AuthView }) {
               </div>
             )}
 
+            {view === 'signup' && <KvkkCheck checked={kvkk} onChange={setKvkk} onOpen={() => setLegal(true)} />}
+
             {err && <p className="err" role="alert" data-testid="auth-error">{err}</p>}
 
             <button type="submit" className="btn primary auth-submit" disabled={busy} data-testid="auth-submit">
@@ -143,14 +149,34 @@ function AuthDialogBody({ view }: { view: AuthView }) {
         {(view === 'signin' || view === 'signup') && (
           <>
             <div className="auth-or"><span>ya da</span></div>
-            <button type="button" className="btn ghost auth-google" disabled={busy} onClick={() => { setBusy(true); void signInWithGoogle().finally(() => setBusy(false)); }} data-testid="auth-google">
+            <button type="button" className="btn ghost auth-google" disabled={busy} onClick={() => {
+              if (view === 'signup' && !kvkk) { setErr(KVKK_ERR); return; }
+              setBusy(true); void signInWithGoogle().finally(() => setBusy(false));
+            }} data-testid="auth-google">
               <GoogleMark /> Google ile devam et
             </button>
+            {view === 'signin' && (
+              <p className="muted small auth-note">Google ile ilk kez giriş yapıyorsan hesabın oluşturulur; devam ederek <button type="button" className="legal-link" onClick={() => setLegal(true)}>KVKK Aydınlatma Metni</button>’ni okuduğunu kabul edersin.</p>
+            )}
             <p className="muted small auth-note">Bir kez giriş yapman yeterli: bu cihazda “Çıkış yap” diyene kadar oturumun açık kalır.</p>
           </>
         )}
       </div>
+      {legal && <LegalModal doc="kvkk" onClose={() => setLegal(false)} />}
     </div>
+  );
+}
+
+const KVKK_ERR = 'Devam etmek için KVKK Aydınlatma Metni’ni okuduğunu onayla.';
+
+function KvkkCheck({ checked, onChange, onOpen }: { checked: boolean; onChange: (v: boolean) => void; onOpen: () => void }) {
+  return (
+    <label className="legal-check" data-testid="auth-kvkk">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} data-testid="auth-kvkk-box" />
+      <span>
+        <button type="button" className="legal-link" onClick={(e) => { e.preventDefault(); onOpen(); }} data-testid="auth-kvkk-open">KVKK Aydınlatma Metni</button>’ni okudum ve anladım.
+      </span>
+    </label>
   );
 }
 
