@@ -131,7 +131,7 @@ export function HomeScreen({ onOpen, onDaily, dailyDone, online }: { onOpen: (id
 
 /* ------------------------------ Profil sekmesi ------------------------------ */
 
-export function ProfileScreen({ history, onClearHistory, onAdmin }: { history: GameRecord[]; onClearHistory: () => void; onAdmin: () => void }) {
+export function ProfileScreen({ history, onClearHistory }: { history: GameRecord[]; onClearHistory: () => void }) {
   const auth = useAuth();
   return (
     <div className="profile-tab">
@@ -149,10 +149,6 @@ export function ProfileScreen({ history, onClearHistory, onAdmin }: { history: G
       <section className="scene-card prof-row">
         <div><b>Ses</b><small>Dokunma ve oyun sesleri</small></div>
         <SoundToggle />
-      </section>
-      <section className="scene-card prof-row">
-        <div><b>Soru bankası</b><small>Yakın Olan Kazanır sorularını gör, ekle, düzenle</small></div>
-        <button type="button" className="btn ghost sm" onClick={onAdmin} data-testid="open-admin">Aç</button>
       </section>
 
       {history.length > 0 && (
