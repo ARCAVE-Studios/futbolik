@@ -1307,6 +1307,8 @@ svg.acct-av{background:none}
 .prof-row>div{display:flex;flex-direction:column;gap:2px}
 .prof-row small{color:var(--muted);font-size:13px}
 .prof-foot{margin:10px 0 0;font-size:12px;color:var(--muted);text-align:center}
+.prof-delete{width:100%;margin-top:14px}
+.del-confirm{display:grid;gap:12px}.del-confirm h3,.del-confirm p{margin:0}
 
 /* İnce oyun çubuğu (oyun ve sonuç ekranları) */
 .gamebar{display:flex;align-items:center;gap:10px;padding:12px 0}

@@ -62,6 +62,8 @@ export interface AuthValue {
   /** Giriş penceresini açar (varsayılan: giriş görünümü). */
   signIn(view?: AuthView): Promise<void>;
   signOut(): Promise<void>;
+  /** Hesabı ve tüm verilerini kalıcı olarak siler (013 SQL), sonra oturumu kapatıp giriş penceresini açar. */
+  deleteAccount(): Promise<AuthResult>;
   /** Açık giriş penceresi görünümü; null = kapalı */
   dialog: AuthView | null;
   openDialog(view: AuthView): void;
@@ -90,7 +92,7 @@ export interface AuthValue {
 const noop = async () => {};
 const offResult = async (): Promise<AuthResult> => ({ ok: false, message: 'Giriş şu an kullanılamıyor.' });
 const OFF: AuthValue = {
-  enabled: false, ready: true, user: null, error: '', signIn: noop, signOut: noop,
+  enabled: false, ready: true, user: null, error: '', signIn: noop, signOut: noop, deleteAccount: offResult,
   dialog: null, openDialog: () => {}, closeDialog: () => {}, signInWithGoogle: noop,
   signInWithEmail: offResult, signUpWithEmail: offResult, sendPasswordReset: offResult, updatePassword: offResult,
   profile: null, profileDialog: null, profileError: '', openProfile: () => {}, closeProfile: () => {}, saveProfile: offResult,
@@ -388,9 +390,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(null);
   }, []);
 
+  const deleteAccount = useCallback(async (): Promise<AuthResult> => {
+    const sb = await getSupabase();
+    if (!sb) return { ok: false, message: 'Giriş şu an kullanılamıyor.' };
+    try {
+      const { error: e } = await sb.rpc('delete_my_account');
+      if (e) {
+        console.warn('[hesap silme]', e.code, e.message);
+        return { ok: false, message: e.code === 'PGRST202' ? 'Hesap silme sunucuda henüz kurulmamış.' : 'Hesap silinemedi. Bağlantını kontrol edip tekrar dene.' };
+      }
+    } catch { return { ok: false, message: 'Hesap silinemedi. Bağlantını kontrol edip tekrar dene.' }; }
+    // Hesap sunucuda silindi: bu cihazdaki oturumu kapat ve giriş penceresini aç
+    await sb.auth.signOut({ scope: 'local' }).catch(() => {});
+    setUser(null);
+    setDialog('signin');
+    return { ok: true, message: '' };
+  }, []);
+
   const value = useMemo<AuthValue>(() => (supabaseEnabled
-    ? { enabled: true, ready, user, error, signIn, signOut, dialog, openDialog, closeDialog, signInWithGoogle, signInWithEmail, signUpWithEmail, sendPasswordReset, updatePassword, profile, profileDialog, profileError, openProfile, closeProfile, saveProfile, introSeen, markIntroSeen, saveNickname }
-    : OFF), [ready, user, error, signIn, signOut, dialog, openDialog, closeDialog, signInWithGoogle, signInWithEmail, signUpWithEmail, sendPasswordReset, updatePassword, profile, profileDialog, profileError, openProfile, closeProfile, saveProfile, introSeen, markIntroSeen, saveNickname]);
+    ? { enabled: true, ready, user, error, signIn, signOut, deleteAccount, dialog, openDialog, closeDialog, signInWithGoogle, signInWithEmail, signUpWithEmail, sendPasswordReset, updatePassword, profile, profileDialog, profileError, openProfile, closeProfile, saveProfile, introSeen, markIntroSeen, saveNickname }
+    : OFF), [ready, user, error, signIn, signOut, deleteAccount, dialog, openDialog, closeDialog, signInWithGoogle, signInWithEmail, signUpWithEmail, sendPasswordReset, updatePassword, profile, profileDialog, profileError, openProfile, closeProfile, saveProfile, introSeen, markIntroSeen, saveNickname]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
