@@ -979,6 +979,9 @@ svg.acct-av{background:none}
 .sb-who-right{flex-direction:row-reverse}
 .sb-who-text{display:grid;min-width:0}
 .sb-team-fav{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;font-size:11.5px;font-weight:600;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nick-modal{gap:14px;text-align:center}
+.nick-modal .auth-head{justify-content:center}
+.nick-modal .auth-field{text-align:left}
 .prof-modal{gap:14px}
 .prof-steps{display:flex;gap:6px}
 .prof-steps span{height:5px;flex:1;border-radius:99px;background:#e3ebf2}

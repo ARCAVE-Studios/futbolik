@@ -11,7 +11,27 @@ import { getSupabase, supabaseEnabled } from '../lib/supabase';
 import { cleanAvatarId, cleanTeamId } from '../data/profileOptions';
 import type { AccountIntro } from '../lib/onboarding';
 
-export interface AuthUser { id: string; name: string; avatarUrl: string | null; /** Hesabın açıldığı an (ISO) */ createdAt?: string }
+export interface AuthUser {
+  id: string;
+  /** Oyunda her yerde görünen ad: takma ad (nickname) varsa o, yoksa hesap adı */
+  name: string;
+  avatarUrl: string | null;
+  /** Hesabın açıldığı an (ISO) */
+  createdAt?: string;
+  /** Google ile giriş yapmış ama henüz takma ad seçmemiş: takma ad penceresi açılır */
+  needsNickname?: boolean;
+}
+
+export const NICK_MIN = 3;
+export const NICK_MAX = 18;
+/** Takma adı temizler (boşlukları sadeleştirir); geçersizse hata metni döner. */
+export function checkNickname(raw: string): { nick: string; error: string } {
+  const nick = raw.trim().replace(/\s+/g, ' ');
+  if (nick.length < NICK_MIN) return { nick, error: `Takma ad en az ${NICK_MIN} karakter olmalı.` };
+  if (nick.length > NICK_MAX) return { nick, error: `Takma ad en fazla ${NICK_MAX} karakter olabilir.` };
+  if (!/^[\p{L}\p{N}][\p{L}\p{N} ._-]*$/u.test(nick)) return { nick, error: 'Yalnızca harf, rakam, boşluk, nokta, tire ve alt çizgi kullan.' };
+  return { nick, error: '' };
+}
 
 /** Giriş penceresinin görünümü: giriş, kayıt, şifre sıfırlama isteği, bağlantıdan gelince yeni şifre. */
 export type AuthView = 'signin' | 'signup' | 'forgot' | 'recovery';
@@ -62,6 +82,8 @@ export interface AuthValue {
   introSeen: AccountIntro | null;
   /** Tanıtımı bu hesap için "gördü" diye sunucuya yazar. */
   markIntroSeen(): Promise<void>;
+  /** Takma adı kaydeder: profil adı (tablolar, maçlar) + hesap bilgisi (oyun içi). */
+  saveNickname(nick: string): Promise<AuthResult>;
 }
 
 const noop = async () => {};
@@ -71,7 +93,7 @@ const OFF: AuthValue = {
   dialog: null, openDialog: () => {}, closeDialog: () => {}, signInWithGoogle: noop,
   signInWithEmail: offResult, signUpWithEmail: offResult, sendPasswordReset: offResult, updatePassword: offResult,
   profile: null, profileDialog: null, profileError: '', openProfile: () => {}, closeProfile: () => {}, saveProfile: offResult,
-  introSeen: null, markIntroSeen: noop,
+  introSeen: null, markIntroSeen: noop, saveNickname: offResult,
 };
 
 /** Sunucudaki profil satırını doğrular (bilinmeyen avatar/takım kimlikleri yok sayılır). */
@@ -86,9 +108,13 @@ export function toAuthUser(u: User | null | undefined): AuthUser | null {
   if (!u) return null;
   const m = (u.user_metadata || {}) as Record<string, unknown>;
   const pick = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : '');
-  const name = (pick(m.full_name) || pick(m.name) || 'Oyuncu').slice(0, 40);
+  const nickname = pick(m.nickname);
+  const name = (nickname || pick(m.full_name) || pick(m.name) || 'Oyuncu').slice(0, 40);
   const avatar = pick(m.avatar_url) || pick(m.picture);
-  return { id: u.id, name, avatarUrl: /^https:\/\//.test(avatar) ? avatar : null, createdAt: typeof u.created_at === 'string' ? u.created_at : undefined };
+  // Google hesabıyla açılan hesaplar (ilk sağlayıcı google) takma ad seçene kadar gerçek adla görünmesin
+  const app = (u.app_metadata || {}) as Record<string, unknown>;
+  const needsNickname = !nickname && app.provider === 'google';
+  return { id: u.id, name, avatarUrl: /^https:\/\//.test(avatar) ? avatar : null, createdAt: typeof u.created_at === 'string' ? u.created_at : undefined, needsNickname };
 }
 
 const returnUrl = () => window.location.origin + window.location.pathname;
@@ -222,7 +248,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (event === 'SIGNED_IN') setDialog((d) => (d === 'recovery' ? d : null));
         setUser((prev) => {
           const next = toAuthUser(session?.user);
-          return prev && next && prev.id === next.id && prev.name === next.name && prev.avatarUrl === next.avatarUrl && prev.createdAt === next.createdAt ? prev : next;
+          return prev && next && prev.id === next.id && prev.name === next.name && prev.avatarUrl === next.avatarUrl && prev.createdAt === next.createdAt && prev.needsNickname === next.needsNickname ? prev : next;
         });
       });
       unsub = () => data.subscription.unsubscribe();
@@ -278,7 +304,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         email: email.trim(),
         password,
         // handle_new_user tetikleyicisi profil adını full_name / name alanından alır
-        options: { data: { full_name: display, name: display }, emailRedirectTo: returnUrl() },
+        options: { data: { full_name: display, name: display, nickname: display }, emailRedirectTo: returnUrl() },
       });
       if (e) return { ok: false, message: authErrorText(e) };
       // E-posta doğrulaması açıkken var olan bir adresle kayıt, kimliksiz sahte kullanıcı döndürür
@@ -336,6 +362,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch { return { ok: false, message: 'Kaydedilemedi. Bağlantını kontrol edip tekrar dene.' }; }
   }, []);
 
+  const saveNickname = useCallback(async (raw: string): Promise<AuthResult> => {
+    const { nick, error: bad } = checkNickname(raw);
+    if (bad) return { ok: false, message: bad };
+    const sb = await getSupabase();
+    if (!sb || !uid) return offResult();
+    try {
+      // Liderlik tabloları ve çevrimiçi maçlar adı profiles.display_name'den okur
+      const { error: pe } = await sb.from('profiles').update({ display_name: nick }).eq('id', uid);
+      if (pe) { console.warn('[takma ad] profil yazılamadı', pe.code, pe.message); return { ok: false, message: 'Kaydedilemedi. Bağlantını kontrol edip tekrar dene.' }; }
+      // Oyun içi ad hesap bilgisinden gelir; Google her girişte full_name'i yeniler ama nickname alanına dokunmaz
+      const { data, error: ue } = await sb.auth.updateUser({ data: { nickname: nick } });
+      if (ue) { console.warn('[takma ad] hesap bilgisi yazılamadı', ue.code, ue.message); return { ok: false, message: authErrorText(ue) }; }
+      setUser(toAuthUser(data.user));
+      return { ok: true, message: '' };
+    } catch { return { ok: false, message: 'Kaydedilemedi. Bağlantını kontrol edip tekrar dene.' }; }
+  }, [uid]);
+
   const signOut = useCallback(async () => {
     const sb = await getSupabase();
     if (!sb) return;
@@ -345,8 +388,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo<AuthValue>(() => (supabaseEnabled
-    ? { enabled: true, ready, user, error, signIn, signOut, dialog, openDialog, closeDialog, signInWithGoogle, signInWithEmail, signUpWithEmail, sendPasswordReset, updatePassword, profile, profileDialog, profileError, openProfile, closeProfile, saveProfile, introSeen, markIntroSeen }
-    : OFF), [ready, user, error, signIn, signOut, dialog, openDialog, closeDialog, signInWithGoogle, signInWithEmail, signUpWithEmail, sendPasswordReset, updatePassword, profile, profileDialog, profileError, openProfile, closeProfile, saveProfile, introSeen, markIntroSeen]);
+    ? { enabled: true, ready, user, error, signIn, signOut, dialog, openDialog, closeDialog, signInWithGoogle, signInWithEmail, signUpWithEmail, sendPasswordReset, updatePassword, profile, profileDialog, profileError, openProfile, closeProfile, saveProfile, introSeen, markIntroSeen, saveNickname }
+    : OFF), [ready, user, error, signIn, signOut, dialog, openDialog, closeDialog, signInWithGoogle, signInWithEmail, signUpWithEmail, sendPasswordReset, updatePassword, profile, profileDialog, profileError, openProfile, closeProfile, saveProfile, introSeen, markIntroSeen, saveNickname]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

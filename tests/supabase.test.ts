@@ -43,10 +43,27 @@ describe('Supabase liderlik tablosu', () => {
   });
 
   it('Google kullanıcı bilgisinden ad ve resim alır, e-postayı kullanmaz', () => {
-    const u = toAuthUser({ id: 'u1', email: 'a@b.c', user_metadata: { full_name: ' Ali Veli ', avatar_url: 'https://lh3.googleusercontent.com/x' } } as never);
-    expect(u).toEqual({ id: 'u1', name: 'Ali Veli', avatarUrl: 'https://lh3.googleusercontent.com/x' });
-    expect(toAuthUser({ id: 'u2', email: 'a@b.c', user_metadata: { avatar_url: 'javascript:x' } } as never)).toEqual({ id: 'u2', name: 'Oyuncu', avatarUrl: null });
+    const u = toAuthUser({ id: 'u1', email: 'a@b.c', user_metadata: { full_name: ' Ali Veli ', avatar_url: 'https://lh3.googleusercontent.com/x' }, app_metadata: {} } as never);
+    expect(u).toMatchObject({ id: 'u1', name: 'Ali Veli', avatarUrl: 'https://lh3.googleusercontent.com/x' });
+    expect(u!.needsNickname).toBe(false);
+    // Google ile giris yapan (provider=google), nickname yok -> needsNickname true
+    const g = toAuthUser({ id: 'u3', email: 'a@b.c', user_metadata: { full_name: 'Google User' }, app_metadata: { provider: 'google' } } as never);
+    expect(g!.needsNickname).toBe(true);
+    // Google ile giris yapan ama nickname'i var -> needsNickname false
+    const g2 = toAuthUser({ id: 'u4', email: 'a@b.c', user_metadata: { full_name: 'Google User', nickname: 'FutbolKral' }, app_metadata: { provider: 'google' } } as never);
+    expect(g2!.needsNickname).toBe(false);
+    expect(g2!.name).toBe('FutbolKral');
+    expect(toAuthUser({ id: 'u2', email: 'a@b.c', user_metadata: { avatar_url: 'javascript:x' }, app_metadata: {} } as never)).toMatchObject({ id: 'u2', name: 'Oyuncu', avatarUrl: null });
     expect(toAuthUser(null)).toBeNull();
+  });
+
+  it('checkNickname: gecerli ve gecersiz takma adlari', async () => {
+    const { checkNickname } = await import('../src/contexts/AuthContext');
+    expect(checkNickname('AB').error).toBeTruthy();         // too short
+    expect(checkNickname('FutbolKral42').error).toBe('');    // valid
+    expect(checkNickname('  Eyup  ').nick).toBe('Eyup');     // trimmed
+    expect(checkNickname('A B C').error).toBe('');            // spaces ok
+    expect(checkNickname('@badname').error).toBeTruthy();     // special char
   });
 });
 
