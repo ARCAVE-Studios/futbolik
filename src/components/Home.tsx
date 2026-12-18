@@ -9,6 +9,8 @@ import { CurrencyChip } from './Shop';
 import { JokerChip } from './Jokers';
 import { SoundToggle } from './common';
 import { AccountButton } from './Account';
+import { LegalModal, type LegalDoc } from './Legal';
+import { CONTACT_EMAIL } from '../lib/legal';
 import { useAuth } from '../contexts/AuthContext';
 import { formatCountdown, msUntilNextDay } from '../lib/daily';
 import { MODE_TITLE } from '../lib/duel/engine';
@@ -133,6 +135,7 @@ export function HomeScreen({ onOpen, onDaily, dailyDone, online }: { onOpen: (id
 
 export function ProfileScreen({ history, onClearHistory }: { history: GameRecord[]; onClearHistory: () => void }) {
   const auth = useAuth();
+  const [legal, setLegal] = useState<LegalDoc | null>(null);
   return (
     <div className="profile-tab">
       <h1 className="tab-title">Profil</h1>
@@ -149,6 +152,14 @@ export function ProfileScreen({ history, onClearHistory }: { history: GameRecord
       <section className="scene-card prof-row">
         <div><b>Ses</b><small>Dokunma ve oyun sesleri</small></div>
         <SoundToggle />
+      </section>
+      <section className="scene-card prof-links">
+        <button type="button" className="prof-link" onClick={() => setLegal('iletisim')} data-testid="prof-contact">
+          <span><b>İletişim</b><small>{CONTACT_EMAIL}</small></span><i aria-hidden="true">›</i>
+        </button>
+        <button type="button" className="prof-link" onClick={() => setLegal('kvkk')} data-testid="prof-kvkk">
+          <span><b>KVKK Aydınlatma Metni</b><small>Kişisel verilerin nasıl işlenir</small></span><i aria-hidden="true">›</i>
+        </button>
       </section>
 
       {history.length > 0 && (
@@ -167,7 +178,8 @@ export function ProfileScreen({ history, onClearHistory }: { history: GameRecord
           </ul>
         </section>
       )}
-      <p className="prof-foot">futbolik · ARCAVE Studios<br />Veriler bağlantısı verilen kaynaklardan elle derlenmiştir; canlı veri bağlantısı yoktur.</p>
+      {legal && <LegalModal doc={legal} onClose={() => setLegal(null)} />}
+      <p className="prof-foot">futbolik · ARCAVE Studios · <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a><br />Veriler bağlantısı verilen kaynaklardan elle derlenmiştir; canlı veri bağlantısı yoktur.</p>
     </div>
   );
 }
