@@ -4,7 +4,7 @@ import { PoolWorld } from '../src/lib/duel/world';
 import { ALL_TEAMS } from '../src/data/leagues';
 import { XoxWorld, type XoxCat } from '../src/lib/xox';
 import {
-  BOMBA_BANK_MS, BOMBA_TARGET, MIN_KNOWN, BombaWorld, answer, critKey, critKind, critText, generateCrit, isMatchOver, matchWinner, mulberry32,
+  BOMBA_BANK_MS, BOMBA_INC_MS, BOMBA_TARGET, MIN_KNOWN, BombaWorld, answer, critKey, critKind, critText, generateCrit, isMatchOver, matchWinner, mulberry32,
   newMatch, nextRound, sampleAnswers, tick, timeLeft, whyWrong, type BombaCrit, type BombaMatch, type Seat,
 } from '../src/lib/bomba';
 
@@ -62,23 +62,36 @@ describe('Saatli Bomba kriterleri', () => {
 });
 
 describe('Saatli Bomba oyunu', () => {
-  it('doğru cevap süreyi durdurur, kalan süreyi saklar ve bombayı rakibe geçirir', () => {
+  it('doğru cevap süreyi durdurur, kalan süreye artırım ekler ve bombayı rakibe geçirir', () => {
+    expect(BOMBA_BANK_MS).toBe(30_000);
+    expect(BOMBA_INC_MS).toBe(3_000);
     let m = start();
     expect(m.round.deadline).toBe(BOMBA_BANK_MS);
     const r = say(m, 'Kaká', 4000);
     expect(r.fb).toMatchObject({ kind: 'correct', seat: 0 });
     m = r.match;
     expect(m.round.turn).toBe(1);
-    expect(m.round.bank).toEqual([BOMBA_BANK_MS - 4000, BOMBA_BANK_MS]);
+    // A 4 sn harcadı, +3 sn artırım: 30 - 4 + 3 = 29 sn
+    expect(m.round.bank).toEqual([29_000, BOMBA_BANK_MS]);
     expect(m.round.deadline).toBe(4000 + BOMBA_BANK_MS);
-    expect(timeLeft(m.round, 0, 9000)).toBe(BOMBA_BANK_MS - 4000);
+    expect(timeLeft(m.round, 0, 9000)).toBe(29_000);
     expect(timeLeft(m.round, 1, 9000)).toBe(BOMBA_BANK_MS - 5000);
-    // B 6 sn düşünür, sonra A kalan 11 sn ile devam eder
+    // B 6 sn düşünür (30 - 6 + 3 = 27), sonra A kalan 29 sn ile devam eder
     m = say(m, 'David Beckham', 10_000).match;
     expect(m.round.turn).toBe(0);
-    expect(m.round.bank).toEqual([11_000, 9000]);
-    expect(m.round.deadline).toBe(21_000);
+    expect(m.round.bank).toEqual([29_000, 27_000]);
+    expect(m.round.deadline).toBe(39_000);
     expect(m.round.chain.map((c) => c.seat)).toEqual([0, 1]);
+  });
+
+  it('hızlı cevap veren süre biriktirir: süre başlangıcı aşabilir', () => {
+    let m = start();
+    m = say(m, 'Kaká', 1000).match; // A: 30 - 1 + 3 = 32
+    m = say(m, 'David Beckham', 2000).match; // B: 30 - 1 + 3 = 32
+    m = say(m, 'Clarence Seedorf', 3000).match; // A: 32 - 1 + 3 = 34
+    expect(m.round.bank).toEqual([34_000, 32_000]);
+    expect(timeLeft(m.round, 1, 3000)).toBe(32_000);
+    expect(m.round.deadline).toBe(35_000);
   });
 
   it('süresi biten oyuncuda bomba patlar, rakibi puan alır', () => {

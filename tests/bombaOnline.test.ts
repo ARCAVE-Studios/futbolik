@@ -4,7 +4,7 @@ import { PoolWorld } from '../src/lib/duel/world';
 import { ROOM_MODES, RECONNECT_MS, type NetMsg, type DuelTransport, type LinkStatus } from '../src/lib/duel/online';
 import { parseRoom } from '../src/lib/duel/room';
 import { XoxWorld } from '../src/lib/xox';
-import { BOMBA_BANK_MS, BombaWorld, mulberry32, type Seat } from '../src/lib/bomba';
+import { BOMBA_BANK_MS, BOMBA_INC_MS, BombaWorld, mulberry32, type Seat } from '../src/lib/bomba';
 import {
   BOMBA_RESULT_MS, OnlineBombaSession, bombaDataVersion, newBombaState, reduceBomba, restartBombaTimer, shiftBombaDeadline, stripBomba, validBombaState,
   type BombaNetState,
@@ -87,7 +87,7 @@ describe('Saatli Bomba online kuralları', () => {
     expect(reduceBomba(s, { type: 'answer', seat: other(t), text: a.text, pickedId: a.id, now: 1 }, world)).toBe(s);
     const s1 = reduceBomba(s, { type: 'answer', seat: t, text: a.text, pickedId: a.id, now: 3000 }, world);
     expect(s1.match.round.turn).toBe(other(t));
-    expect(s1.match.round.bank[t]).toBe(BOMBA_BANK_MS - 3000);
+    expect(s1.match.round.bank[t]).toBe(BOMBA_BANK_MS - 3000 + BOMBA_INC_MS);
     expect(s1.deadline).toBe(3000 + BOMBA_BANK_MS);
     expect(s1.last).toMatchObject({ n: 1, seat: t, fb: { kind: 'correct', playerId: a.id } });
     // Aynı futbolcu tekrar: uyarı, bomba patlamaz, süre değişmez
@@ -135,6 +135,10 @@ describe('Saatli Bomba online kuralları', () => {
     const back = JSON.parse(JSON.stringify(pub)) as BombaNetState;
     expect(validBombaState(back, world)).toBe(true);
     expect(validBombaState({ ...s, mode: 'xox' })).toBe(false);
+    // Artırımla süre başlangıcı aşabilir, ama zincirdeki cevap sayısının izin verdiğinden fazla olamaz
+    const withBank = (bank: [number, number], chain: { seat: 0 | 1; playerId: string }[]) => ({ ...s, match: { ...s.match, round: { ...s.match.round, bank, chain } } });
+    expect(validBombaState(withBank([BOMBA_BANK_MS + 1, BOMBA_BANK_MS], []))).toBe(false);
+    expect(validBombaState(withBank([BOMBA_BANK_MS + BOMBA_INC_MS, BOMBA_BANK_MS], [{ seat: 0, playerId: 'x' }]))).toBe(true);
     expect(validBombaState({ ...s, match: { ...s.match, round: { ...s.match.round, crit: { a: { kind: 'nation', name: 'Atlantis' }, b: null } } } })).toBe(false);
     expect(validBombaState({ ...s, match: { ...s.match, round: { ...s.match.round, chain: [{ seat: 0, playerId: 'Q0' }] } } }, world)).toBe(false);
     // Cevapsız durumla da kurallar çalışır

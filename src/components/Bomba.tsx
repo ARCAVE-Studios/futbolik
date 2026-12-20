@@ -1,6 +1,6 @@
 /**
  * Saatli Bomba: iki oyuncu ortadaki kritere uyan futbolcuları sırayla söyler; yanlış cevap verende ya da süresi
- * bitende bomba patlar. Satranç saati: her oyuncunun raund başına toplam 15 saniyesi var. İlk 3 puan kazanır.
+ * bitende bomba patlar. Satranç saati: her oyuncu raunda 30 saniyeyle başlar, her doğru cevapta +3 sn. İlk 3 puan kazanır.
  * Aynı cihazda (tek telefon) ya da online (Rakip bul / Arkadaşınla, ekran src/components/BombaOnline.tsx).
  * Kurallar ve kriter üretimi: src/lib/bomba.ts. Veri: oyunun futbolcu havuzu (src/data/players).
  * GÖRSEL KURALI: futbolcu fotoğrafı, avatar, silüet, arma veya forma görseli YOKTUR; yalnızca tipografi ve renk.
@@ -19,7 +19,7 @@ import { TROPHY_CATS } from '../data/xoxTrophies';
 import { TROPHY_IDS, TROPHY_LABEL } from '../lib/xox';
 import { addBombaMatch, loadBomba, saveBomba, type BombaStore } from '../data/bombaStore';
 import {
-  BOMBA_BANK_MS, BOMBA_TARGET, BombaWorld, answer, critChips, critText, generateCrit, isMatchOver, matchWinner, newMatch, nextRound,
+  BOMBA_BANK_MS, BOMBA_INC_MS, BOMBA_TARGET, BombaWorld, answer, critChips, critText, generateCrit, isMatchOver, matchWinner, newMatch, nextRound,
   sampleAnswers, tick, timeLeft, whyWrong, type BombaFeedback, type BombaMatch, type Seat,
 } from '../lib/bomba';
 
@@ -105,7 +105,7 @@ function BombaSetup({ store, loading, error, onStart, onRules, onOnline }: { sto
       action={{ label: 'Kurallar', onClick: onRules, testid: 'bomba-rules', icon: <span aria-hidden="true">?</span> }}
       cta={<SceneButton onClick={go} disabled={local && (same || loading)} testid="bomba-start">{!local ? (how === 'find' ? 'Rakip bul' : 'Devam et') : loading ? <span className="fx-loading">Kriter hazırlanıyor…</span> : 'Maçı başlat'}</SceneButton>}>
       <SceneStats items={[
-        { v: `${BOMBA_BANK_MS / 1000} sn`, l: 'Raund başına süre', c: 'green' },
+        { v: `${BOMBA_BANK_MS / 1000}+${BOMBA_INC_MS / 1000} sn`, l: 'Satranç saati', c: 'green' },
         { v: store.played, l: 'Oynanan maç', c: 'gold' },
         { v: last ? `${last.score[0]}-${last.score[1]}` : '–', l: 'Son maç', c: 'blue' },
       ]} />
@@ -132,7 +132,7 @@ function BombaSetup({ store, loading, error, onStart, onRules, onOnline }: { sto
       <SceneSteps steps={[
         <>Ortaya bir kriter gelir: ör. <b>Hem Milan hem Real Madrid formasını giymiş futbolcular</b>.</>,
         <>Sırayla kritere uyan bir futbolcu yazarsınız. Doğruysa <b>bomba rakibe</b> geçer.</>,
-        <>Her oyuncunun raund boyunca toplam <b>{BOMBA_BANK_MS / 1000} saniyesi</b> var; süre yalnızca kendi sıranda akar.</>,
+        <>Her oyuncu raunda <b>{BOMBA_BANK_MS / 1000} saniyeyle</b> başlar; süre yalnızca kendi sıranda akar, her doğru cevapta <b>+{BOMBA_INC_MS / 1000} sn</b> eklenir.</>,
         <>Yanlış cevap veren ya da süresi biten oyuncuda <b>bomba patlar</b>, rakibi 1 puan alır.</>,
         `!İlk ${BOMBA_TARGET} puana ulaşan kazanır. Aynı raundda bir futbolcu bir kez söylenebilir.`,
       ]} />
@@ -170,7 +170,7 @@ export function BombaStage({ m, names, left, me, flash, children }: {
   const r = m.round;
   const playing = !r.boom;
   const turnLeft = left[r.turn];
-  const heat = playing ? 1 - turnLeft / BOMBA_BANK_MS : 1;
+  const heat = playing ? Math.max(0, 1 - turnLeft / BOMBA_BANK_MS) : 1;
   useTicking(playing, turnLeft);
   const stageRef = useRef<HTMLDivElement>(null);
   const boomed = !!r.boom;
@@ -394,7 +394,7 @@ function BombaRules() {
       <ol>
         <li>Her raundda ortaya bir kriter gelir. Örneğin “Hem Milan hem Real Madrid formasını giymiş futbolcular” ya da “Milliyeti Brezilya olan, Copa América kazanmış futbolcular”.</li>
         <li>Bomba sırası gelen oyuncudadır. Kritere uyan bir futbolcu yazar; doğruysa bomba rakibe geçer.</li>
-        <li><b>Satranç saati:</b> her oyuncunun raund boyunca toplam {BOMBA_BANK_MS / 1000} saniyesi var. Süre yalnızca kendi sıranda akar, doğru cevapta durur. Raund uzadıkça süren azalır, tempo artar.</li>
+        <li><b>Satranç saati:</b> her oyuncu raunda {BOMBA_BANK_MS / 1000} saniyeyle başlar. Süre yalnızca kendi sıranda akar; doğru cevap verince durur ve sürene {BOMBA_INC_MS / 1000} saniye eklenir. Hızlı cevap veren süre biriktirir, düşünürken bekleyenin süresi erir.</li>
         <li>Yanlış cevap verirsen ya da süren biterse bomba sende patlar; raundu kaybedersin, rakibin 1 puan alır.</li>
         <li>Bu raundda söylenmiş bir futbolcuyu ya da birden fazla ünlü futbolcuya uyan bir adı (ör. yalnızca soyadı) yazarsan bomba patlamaz, uyarı çıkar; ama süren akmaya devam eder.</li>
         <li>Her raundda yeni kriter gelir ve başlayan oyuncu değişir. İlk {BOMBA_TARGET} puana ulaşan maçı kazanır.</li>

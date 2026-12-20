@@ -2,8 +2,9 @@
  * Saatli Bomba: iki oyuncu, ortadaki kritere uyan futbolcuları sırayla söyler. Bomba sırası gelende tıkırdar.
  *
  * - Her raundda bir kriter gelir (ör. "Hem Barcelona hem Milan formasını giymiş futbolcular").
- * - Satranç saati: her oyuncunun raund başına toplam BOMBA_BANK_MS (15 sn) süresi var. Süre yalnızca sırası gelen
- *   oyuncuda akar; doğru cevap verince durur ve sıra rakibe geçer. Süre azaldıkça tempo kendiliğinden artar.
+ * - Satranç saati (artırımlı): her oyuncu raunda BOMBA_BANK_MS (30 sn) süreyle başlar. Süre yalnızca sırası gelen
+ *   oyuncuda akar; doğru cevap verince durur, oyuncunun süresine BOMBA_INC_MS (3 sn) eklenir ve sıra rakibe geçer.
+ *   Hızlı cevap veren süre biriktirir, yavaş kalanın süresi erir.
  * - Yanlış cevap (kritere uymayan ya da veri tabanında olmayan futbolcu) ya da süresi biten oyuncuda bomba patlar:
  *   o raundu kaybeder, rakibi 1 puan alır. İlk BOMBA_TARGET (3) puana ulaşan kazanır.
  * - Aynı raundda söylenmiş futbolcu ve birden fazla ünlü futbolcuya uyan ad (ör. yalnızca soyadı) yanlış sayılmaz:
@@ -23,15 +24,22 @@ export { mulberry32 };
 export type Seat = 0 | 1;
 export type Rng = () => number;
 
-/** Raund başına her oyuncunun toplam süresi */
-export const BOMBA_BANK_MS = 15_000;
+/** Her oyuncunun raund başındaki süresi (Aralık 2026: 15 sn → 30 sn, Eyüp) */
+export const BOMBA_BANK_MS = 30_000;
+/** Satranç saati artırımı: her doğru cevapta cevaplayanın süresine eklenen süre (Eyüp: +3 sn) */
+export const BOMBA_INC_MS = 3_000;
 /** Maçı kazanmak için gereken puan */
 export const BOMBA_TARGET = 3;
 /**
- * Kriterin oynanabilir sayılması için gereken tanınmış cevap sayısı. Süre az (15 sn) olduğu için kriterler kolay
- * tutulur: yalnızca en tanınmış kulüp ve milliyetler, her kriterde en az bu kadar tanınmış cevap.
+ * Kriterin oynanabilir sayılması için gereken tanınmış cevap sayısı. Kriterler kolay tutulur: yalnızca en tanınmış
+ * kulüp ve milliyetler, her kriterde en az bu kadar tanınmış cevap.
+ * Aralık 2026 (Eyüp: zorluk %10-12 düşsün): 20 → 25, kulüp 24 → 21, milliyet 14 → 12. Ölçüm (1.500 kriter):
+ * tanınmış cevap sayısının medyanı 32 → 36 (+%12,5), geometrik ortalaması 34,5 → 37,7 (+%9).
  */
-export const MIN_KNOWN = 20;
+export const MIN_KNOWN = 25;
+/** Kriterlerde kullanılan kulüp (tanınırlık sırasıyla ilk n + Türk büyükleri) ve milliyet sayısı */
+export const BOMBA_TEAMS = 21;
+export const BOMBA_NATIONS = 12;
 /** Tanınmış futbolcu eşiği (Vikipedi dil sayısı); Türk kulübü/milliyeti içeren kriterde daha düşük */
 export const KNOWN_POP = 30;
 export const KNOWN_POP_TR = 15;
@@ -92,8 +100,8 @@ export class BombaWorld {
   private nations: string[];
   constructor(readonly xox: XoxWorld) {
     this.pool = xox.pool;
-    this.teams = xox.teamTop(24);
-    this.nations = xox.nationTop(14);
+    this.teams = xox.teamTop(BOMBA_TEAMS);
+    this.nations = xox.nationTop(BOMBA_NATIONS);
   }
 
   /** Kritere uyan bütün futbolcular, tanınırlığa göre azalan */
@@ -187,7 +195,7 @@ export interface BombaRound {
   turn: Seat;
   /** Bu raundda doğru söylenen futbolcular, sırayla */
   chain: BombaChainItem[];
-  /** Satranç saati: her oyuncunun kalan süresi (ms). Sırası gelen oyuncunun gerçek kalanı `deadline - now`. */
+  /** Satranç saati: her oyuncunun kalan süresi (ms; artırımla başlangıç süresini aşabilir). Sırası gelen oyuncunun gerçek kalanı `deadline - now`. */
   bank: [number, number];
   /** Sırası gelen oyuncunun süresinin bittiği an; raund bitince null */
   deadline: number | null;
@@ -247,7 +255,7 @@ export type BombaFeedback =
 
 /**
  * Sırası gelen oyuncunun cevabı.
- * - Doğru: süresi durur (kalan süresi saklanır), sıra rakibe geçer.
+ * - Doğru: süresi durur, kalan süresine BOMBA_INC_MS eklenir, sıra rakibe geçer.
  * - Yanlış: bomba onda patlar, rakibi puan alır.
  * - Belirsiz ad / bu raundda söylenmiş futbolcu: uyarı, süre akmaya devam eder.
  * Süresi bitmiş oyuncunun cevabı kabul edilmez (önce `tick`).
@@ -262,7 +270,7 @@ export function answer(m: BombaMatch, world: BombaWorld, text: string, pickedId:
   if (v.kind === 'correct') {
     if (r.chain.some((c) => c.playerId === v.playerId)) return { match: m, fb: { kind: 'used', seat, name: v.name } };
     const bank: [number, number] = [...r.bank];
-    bank[seat] = r.deadline - now;
+    bank[seat] = r.deadline - now + BOMBA_INC_MS;
     const next = other(seat);
     const round: BombaRound = { ...r, bank, turn: next, chain: [...r.chain, { seat, playerId: v.playerId }], deadline: now + bank[next] };
     return { match: { ...m, round }, fb: { kind: 'correct', seat, playerId: v.playerId, name: v.name } };
