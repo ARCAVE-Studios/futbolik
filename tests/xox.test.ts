@@ -22,6 +22,19 @@ function fixedBoard(): XoxBoard {
   return { kind: 'attrs', difficulty: 'easy', rows, cols, answers };
 }
 
+describe('X-O-X zorluk havuzları', () => {
+  it('az bilinen / alt lig kulüpleri hiçbir seviyede çıkmaz; seviyeler iç içe', () => {
+    const name = (id: string) => ALL_TEAMS.find((t) => t.id === id)!.name;
+    const hard = w.teamTier('hard').map(name);
+    for (const n of ['Elversberg', 'Telstar', 'Kocaelispor', 'Samsunspor', 'Cambuur']) expect(hard).not.toContain(n);
+    const normal = w.teamTier('normal').map(name);
+    for (const n of ['Hull City', 'Anderlecht', 'Bologna']) expect(normal).not.toContain(n);
+    expect(w.teamTier('easy').length).toBeLessThan(normal.length);
+    expect(normal.length).toBeLessThan(hard.length);
+    for (const id of w.teamTier('easy')) expect(w.teamTier('normal')).toContain(id);
+  });
+});
+
 describe('X-O-X kategorileri', () => {
   it('kupa listeleri havuza bağlı ve bilinen kazananları içeriyor', () => {
     const has = (id: 'wc' | 'ucl' | 'uel' | 'euro' | 'copa' | 'bdo', name: string) => w.fits(qid(name), { kind: 'trophy', id });

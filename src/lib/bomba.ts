@@ -92,8 +92,8 @@ export class BombaWorld {
   private nations: string[];
   constructor(readonly xox: XoxWorld) {
     this.pool = xox.pool;
-    this.teams = xox.teamTier('easy');
-    this.nations = xox.nationTier('easy');
+    this.teams = xox.teamTop(24);
+    this.nations = xox.nationTop(14);
   }
 
   /** Kritere uyan bütün futbolcular, tanınırlığa göre azalan */
