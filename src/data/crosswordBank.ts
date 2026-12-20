@@ -8,10 +8,15 @@
  * - İpuçları kısa tutulur (hücreye sığsın diye ~28 karakter). Yalnızca zamanla değişmeyen, yerleşik bilgiler kullanılır
  *   ("şu anki hocası" gibi güncelliğini yitirecek ipucu yazılmaz).
  *
- * Banka değişince CROSSWORD_BANK_VERSION artırılır: seviyelerin bulmacaları yeniden üretilir,
- * yarım kalan bulmaca sıfırlanır (tamamlanan seviyeler ve yıldızlar korunur).
+ * Hazır seviyeler (src/data/crosswordLevels.ts) cevabı ve ipucu sırasını kullanır: var olan bir cevabın ipucu
+ * silinmez ya da sırası değişmez, yeni ipucu sona eklenir. Yeni kelime eklemek mevcut seviyeleri bozmaz;
+ * tools/crossword/build-levels.ts yalnızca eksik seviyeleri üretir. Seviyelerin hepsi baştan üretilirse
+ * CROSSWORD_BANK_VERSION artırılır (yarım kalan bulmaca sıfırlanır; tamamlanan seviyeler ve yıldızlar korunur).
  */
 export const CROSSWORD_BANK_VERSION = 2;
+
+// 61–100. seviyeler için eklenen kelimeler (ilk 60 seviyenin hazır bulmacaları değişmez)
+import { ROWS_V3 } from './crosswordBank3';
 
 export type CwCategory = 'terim' | 'takim' | 'futbolcu' | 'hoca' | 'ulke' | 'stadyum' | 'kultur';
 export type CwDifficulty = 1 | 2 | 3;
@@ -982,7 +987,7 @@ export const toGridAnswer = (s: string) => s.replace(/[\s'’-]/g, '').toLocaleU
 
 function build(): CwEntry[] {
   const byAnswer = new Map<string, CwEntry>();
-  for (const [display, difficulty, category, ...clues] of ROWS) {
+  for (const [display, difficulty, category, ...clues] of [...ROWS, ...ROWS_V3]) {
     const answer = toGridAnswer(display);
     const prev = byAnswer.get(answer);
     if (prev) { for (const c of clues) if (!prev.clues.includes(c)) prev.clues.push(c); continue; }

@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import { CROSSWORD_BANK, CW_LETTERS } from '../src/data/crosswordBank';
-import { MAX_LEVEL, TIER_START, decodePuzzle, encodePuzzle, generateLevel, levelSpec, normalizeKey, starsFor, type CwPuzzle } from '../src/lib/crossword';
+import { MAX_LEVEL, TIERS, TIER_START, decodePuzzle, encodePuzzle, generateLevel, hashStr, levelSpec, normalizeKey, starsFor, type CwPuzzle } from '../src/lib/crossword';
+import { allDone, doneLevels, loadCw, unlockedLevel } from '../src/data/crosswordStore';
+
+class MemStorage { m = new Map<string, string>(); getItem(k: string) { return this.m.has(k) ? this.m.get(k)! : null; } setItem(k: string, v: string) { this.m.set(k, String(v)); } removeItem(k: string) { this.m.delete(k); } clear() { this.m.clear(); } }
+(globalThis as unknown as { localStorage: Storage }).localStorage = new MemStorage() as unknown as Storage;
 import { CW_LEVELS } from '../src/data/crosswordLevels';
 
 /** Izgaradaki her 2+ harfli yatay/dikey dizi tam olarak bir yerleşik kelime olmalı. */
@@ -42,37 +46,55 @@ describe('çengel bankası', () => {
   });
 });
 
-describe('60 hazır bulmaca', () => {
+describe('100 hazır bulmaca', () => {
   const levels = Array.from({ length: MAX_LEVEL }, (_, i) => i + 1);
   const puzzles = levels.map((l) => generateLevel(l));
 
-  test('tam 60 bulmaca var, kademeler 60’ı kapsıyor', () => {
+  test('tam 100 bulmaca var, kademeler 100’ü kapsıyor', () => {
+    expect(MAX_LEVEL).toBe(100);
     expect(CW_LEVELS.length).toBe(MAX_LEVEL);
     expect(TIER_START[TIER_START.length - 1]).toBe(MAX_LEVEL + 1);
+    expect(TIER_START.length).toBe(TIERS.length + 1);
     expect(generateLevel(7).sig).not.toBe(generateLevel(8).sig);
     // Kodlama gidiş-dönüş
     expect(encodePuzzle(decodePuzzle(17, CW_LEVELS[16]))).toBe(CW_LEVELS[16]);
   });
 
-  test('zorluk artıyor: ızgara büyüyor, kelime sayısı artıyor', () => {
-    const avg = (from: number, to: number) => puzzles.slice(from - 1, to).reduce((t, p) => t + p.words.length, 0) / (to - from + 1);
-    let prevArea = 0, prevAvg = 0;
+  test('ilk 60 bulmaca değişmedi (oyuncuların ilerlemesi ve yarım kalan bulmacaları korunur)', () => {
+    expect(hashStr(CW_LEVELS.slice(0, 60).join('\n')).toString(36)).toBe('18n5nnw');
+  });
+
+  test('zorluk artıyor: ızgara büyüyor, kelime sayısı ve zor kelime oranı artıyor', () => {
+    const range = (from: number, to: number) => puzzles.slice(from - 1, to);
+    const avg = (from: number, to: number) => range(from, to).reduce((t, p) => t + p.words.length, 0) / (to - from + 1);
+    const hardShare = (from: number, to: number) => {
+      const ws = range(from, to).flatMap((p) => p.words);
+      return ws.filter((w) => w.difficulty === 3).length / ws.length;
+    };
+    let prevArea = 0, prevAvg = 0, prevHard = -1;
     for (let t = 0; t < TIER_START.length - 1; t++) {
-      const p = puzzles[TIER_START[t] - 1];
+      const [from, to] = [TIER_START[t], TIER_START[t + 1] - 1];
+      const p = puzzles[from - 1];
       expect(p.rows * p.cols).toBeGreaterThan(prevArea);
       expect(p.cols).toBeLessThanOrEqual(10); // telefonda okunabilirlik
-      const a = avg(TIER_START[t], TIER_START[t + 1] - 1);
-      expect(a).toBeGreaterThan(prevAvg);
-      prevArea = p.rows * p.cols; prevAvg = a;
+      const a = avg(from, to);
+      // İlk 60 seviyede her kademe bir öncekinden kalabalık; son kademelerde ızgara uzarken kelimeler uzuyor
+      if (from <= 60) expect(a).toBeGreaterThan(prevAvg);
+      else expect(a).toBeGreaterThanOrEqual(16);
+      // Zor kelime oranı kademe kademe artar (yan yana iki kademede ±1 puanlık oynama olabilir)
+      expect(hardShare(from, to)).toBeGreaterThanOrEqual(prevHard - 0.01);
+      prevArea = p.rows * p.cols; prevAvg = Math.max(prevAvg, a); prevHard = hardShare(from, to);
     }
-    expect(prevAvg).toBeGreaterThanOrEqual(14);
+    expect(avg(61, MAX_LEVEL)).toBeGreaterThan(avg(53, 60));
+    expect(hardShare(61, MAX_LEVEL)).toBeGreaterThan(hardShare(53, 60) + 0.2);
+    expect(hardShare(87, MAX_LEVEL)).toBeGreaterThan(0.75);
   });
 
   test('kelimeler az tekrar ediyor', () => {
     const uses = new Map<string, number[]>();
     puzzles.forEach((p) => p.words.forEach((w) => uses.set(w.answer, [...(uses.get(w.answer) || []), p.level])));
     const slots = puzzles.reduce((t, p) => t + p.words.length, 0);
-    // Kelimelerin büyük çoğunluğu 60 bulmacada yalnızca bir kez çıkar
+    // Kelimelerin büyük çoğunluğu 100 bulmacada yalnızca bir kez çıkar
     expect(uses.size / slots).toBeGreaterThan(0.75);
     for (const [answer, lv] of uses) {
       expect(lv.length, answer).toBeLessThanOrEqual(4);
@@ -115,6 +137,20 @@ describe('60 hazır bulmaca', () => {
   test('ilk kademe yalnızca kolay kelimelerden', () => {
     for (let l = 1; l < TIER_START[1]; l++) expect(generateLevel(l).words.every((w) => w.difficulty === 1)).toBe(true);
   });
+});
+
+test('100 seviyeye geçiş: eski sürümden kalan 60 üstü kayıtlar silinir, 1–60 korunur', () => {
+  const rec = { stars: 3, hints: 0, ms: 1000, at: '2026-12-14' };
+  localStorage.setItem('fsg.cengel.v1', JSON.stringify({ v: 1, done: { 1: rec, 2: rec, 60: rec, 61: rec, 75: rec }, cur: { level: 70, sig: 'x', entries: [], revealed: [], hints: 0, ms: 0 } }));
+  const s = loadCw();
+  expect(doneLevels(s)).toEqual([1, 2, 60]);
+  expect(s.cur).toBeNull();
+  expect(unlockedLevel(s)).toBe(61);
+  expect(allDone(s)).toBe(false);
+  // Geçiş bir kez yapılır: yeni sürümde 61+ kayıtlar korunur
+  localStorage.setItem('fsg.cengel.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('fsg.cengel.v1')!), done: { 61: rec } }));
+  expect(doneLevels(loadCw())).toEqual([61]);
+  localStorage.clear();
 });
 
 test('yıldızlar ve klavye', () => {
