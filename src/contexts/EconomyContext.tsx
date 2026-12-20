@@ -11,6 +11,7 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useAuth } from './AuthContext';
+import { trackAch } from '../lib/achievements';
 import { useJokers } from './JokerContext';
 import { getSupabase } from '../lib/supabase';
 import { istanbulDateKey } from '../lib/daily';
@@ -102,6 +103,7 @@ export function EconomyProvider({ children }: { children: ReactNode }) {
 
   /** Giriş ödülü bildirimi (misafir ve hesap ortak) */
   const loginToast = useCallback((gold: number, gems: number, streak: number) => {
+    trackAch({ k: 'login', streak });
     const day = ((streak - 1) % STREAK_DAYS) + 1;
     if (gems > 0) toast({ gold, gems, text: `${streak} gün üst üste giriş! Seri ödülü`, tone: 'big' });
     else toast({ gold, text: `Günlük giriş ödülü · Seri ${day}/${STREAK_DAYS}` });

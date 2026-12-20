@@ -4,6 +4,7 @@
  * ekranda aynı anda açılır. Süre ev sahibi saatine göredir (oturum konuğun saat farkını düzeltir).
  * GÖRSEL KURALI: futbolcu fotoğrafı, avatar, silüet, arma veya forma görseli YOKTUR; yalnızca tipografi ve renk.
  */
+import { trackAch } from '../lib/achievements';
 import { useEffect, useRef, useState } from 'react';
 import { confettiParty, sfx } from '../lib/fx';
 import { useEconomy } from '../contexts/EconomyContext';
@@ -84,6 +85,7 @@ function BombaOnlineOver({ s, net, me, onReplay, onHome }: { s: BombaNetState; n
   useEffect(() => {
     // Maç ödülü (bileşen her maç sonunda bir kez açılır; rövanş yeni bir maç sonudur)
     award(s.winner === null ? 'online-draw' : won ? 'online-win' : 'online-lose');
+    trackAch({ k: 'online', mode: 'bomba', result: s.winner === null ? 'draw' : won ? 'win' : 'lose' });
     if (s.match.round.boom && s.forfeit == null) sfx.boom();
     if (s.winner !== null && !won) { sfx.wrong(); return; }
     sfx.fanfare();

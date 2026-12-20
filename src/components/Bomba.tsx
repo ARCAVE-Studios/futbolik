@@ -5,6 +5,7 @@
  * Kurallar ve kriter üretimi: src/lib/bomba.ts. Veri: oyunun futbolcu havuzu (src/data/players).
  * GÖRSEL KURALI: futbolcu fotoğrafı, avatar, silüet, arma veya forma görseli YOKTUR; yalnızca tipografi ve renk.
  */
+import { trackAch } from '../lib/achievements';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Scene, SceneButton, SceneChoices, SceneLink, SceneStats, SceneSteps, SubPage } from './Scene';
 import { SceneArt } from './ModeArt';
@@ -57,6 +58,7 @@ function LocalBomba({ onActiveChange, onOnline }: { onActiveChange: (active: boo
     if (!match || !over || recorded.current) return;
     recorded.current = true;
     economy.award('local');
+    trackAch({ k: 'local', mode: 'bomba' });
     setStore((s) => saveBomba(addBombaMatch(s, { date: new Date().toISOString(), names: match.settings.names, score: match.score })));
   }, [over]); // eslint-disable-line react-hooks/exhaustive-deps
 

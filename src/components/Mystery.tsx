@@ -3,6 +3,7 @@
  * GÖRSEL KURALI: Bu modda futbolcu fotoğrafı, avatar, silüet, çizim, kulüp arması veya forma görseli YOKTUR.
  * Tasarım yalnızca tipografi, renk, kart ve soyut saha çizgilerinden oluşur.
  */
+import { trackAch } from '../lib/achievements';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Scene, SceneButton, SceneLink, SceneName, SceneSeg, SceneStats, SceneSteps, SubPage } from './Scene';
 import { SceneArt } from './ModeArt';
@@ -111,6 +112,7 @@ export function Mystery({ defaultName, onActiveChange }: { defaultName: string; 
     const r = recordMystery(rec);
     setStore(r.store);
     award(scoreOutcome(sum.total, MAX_SCORE));
+    trackAch({ k: 'gf', score: sum.total, max: MAX_SCORE, correct: sum.correct, total: g.done.length });
     if (writable(online) && online.conn) {
       const conn = online.conn;
       setOnline((s) => ({ ...s, submit: 'pending' }));

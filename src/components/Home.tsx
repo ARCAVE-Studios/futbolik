@@ -12,6 +12,7 @@ import { AccountButton } from './Account';
 import { LegalModal, type LegalDoc } from './Legal';
 import { CONTACT_EMAIL } from '../lib/legal';
 import { useAuth } from '../contexts/AuthContext';
+import { ProfileAchievements } from './Achievements';
 import { formatCountdown, msUntilNextDay } from '../lib/daily';
 import { MODE_TITLE } from '../lib/duel/engine';
 
@@ -145,6 +146,7 @@ export function ProfileScreen({ history, onClearHistory }: { history: GameRecord
           <AccountButton />
         </section>
       )}
+      <ProfileAchievements />
       <section className="scene-card prof-row">
         <div><b>Jokerlerin</b><small>Süre Dondur ve Harf Aç. Dokun, günlük jokerini al.</small></div>
         <JokerChip />

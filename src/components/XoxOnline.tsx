@@ -6,6 +6,7 @@
  * değerlendirilir ve iki ekranda aynı anda açılır (aynı durum mesajıyla).
  * GÖRSEL KURALI: futbolcu fotoğrafı, avatar, silüet, arma veya forma görseli YOKTUR; yalnızca tipografi ve renk.
  */
+import { trackAch } from '../lib/achievements';
 import { useEffect, useRef, useState } from 'react';
 import { confettiBurst, confettiParty, pulseClass, sfx } from '../lib/fx';
 import { useEconomy } from '../contexts/EconomyContext';
@@ -191,6 +192,7 @@ function XoxOnlineOver({ s, net, me, onReplay, onHome }: { s: XoxNetState; net: 
   useEffect(() => {
     // Maç ödülü (bileşen her maç sonunda bir kez açılır; rövanş yeni bir maç sonudur)
     award(s.winner === null ? 'online-draw' : won ? 'online-win' : 'online-lose');
+    trackAch({ k: 'online', mode: 'xox', result: s.winner === null ? 'draw' : won ? 'win' : 'lose' });
     // Online liderlik tablosu: iki oyuncu da kendi sonucunu bildirir (sunucu çelişmeyenleri sayar)
     if (net) void reportXoxResult(net.code, net.game, s.winner === null ? 'draw' : won ? 'win' : 'lose');
     if (s.winner !== null && !won) { sfx.wrong(); return; }

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { trackAch } from './lib/achievements';
 import type { GameSettings, Question, RoundResult, GameRecord } from './types';
 import { CATEGORIES, DIFFICULTIES } from './types';
 import { loadQuestions, loadHistory, addHistory, clearHistory } from './data/repository';
@@ -14,6 +15,7 @@ import { Onboarding } from './components/Onboarding';
 import { accountOnboarding, hasStoredSession, rememberAccountSeen, shouldShowOnboarding } from './lib/onboarding';
 import { DailyJokerDialog } from './components/Jokers';
 import { RewardToasts, Shop } from './components/Shop';
+import { AchievementToasts } from './components/Achievements';
 import { AppHeader, HomeScreen, ProfileScreen, TabBar, type Tab } from './components/Home';
 import { SceneContext } from './components/Scene';
 import type { ModeId } from './components/ModeArt';
@@ -148,6 +150,7 @@ export default function App() {
       setHistory(addHistory(rec));
       // Aynı cihazda iki kişilik oyun: kimin kazandığı cihaza göre belli değil, bitirme ödülü
       economy.award('local');
+      trackAch({ k: 'local', mode: game.mode === 'daily' ? 'daily' : 'yakin', daily: game.mode === 'daily' ? game.dailyKey : undefined });
       if (game.mode === 'daily' && game.dailyKey) {
         const already = loadDaily().find((r) => r.date === game.dailyKey);
         const drec: DailyRecord = { date: game.dailyKey, names: game.settings.names, scores: sc, winner, marks: game.results.map((r) => r.points), completedAt: new Date().toISOString() };
@@ -252,6 +255,7 @@ export default function App() {
         onCancel={() => setQuitOpen(false)} onConfirm={() => { setQuitOpen(false); setGame(null); setHlActive(false); setGfActive(false); setDuelActive(false); setKpActive(false); setCwActive(false); setTabuActive(false); setXoxActive(false); setBombaActive(false); setScreen('home'); }} />
       <AuthDialog />
       <RewardToasts />
+      <AchievementToasts />
       {/* Oyun sürerken karşılama penceresi araya girmesin; oyun bitince açılır */}
       <ProfileSetup hidden={playing || onboarding} />
       <NicknameDialog hidden={playing || onboarding} />

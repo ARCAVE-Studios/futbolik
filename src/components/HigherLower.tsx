@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { trackAch } from '../lib/achievements';
 import { Scene, SceneButton, SceneLink, SceneName, SceneSeg, SceneStats, SceneSteps, SubPage } from './Scene';
 import { SceneArt } from './ModeArt';
 import { useEconomy } from '../contexts/EconomyContext';
@@ -200,6 +201,7 @@ export function HigherLower({ defaultName, onActiveChange }: { defaultName: stri
     const r = recordGame(rec, g.log.map((a) => a.q.id));
     setStore(r.store);
     award(streakOutcome(g.streak));
+    trackAch({ k: 'hl', streak: g.streak });
     if (g.ranked && onlineWritable(online) && online.conn) {
       const conn = online.conn;
       setOnline((s) => ({ ...s, submit: 'pending' }));
