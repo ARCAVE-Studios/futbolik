@@ -4,6 +4,7 @@
  * Kurallar ve doğrulama: src/lib/xox.ts. Veri: oyunun futbolcu havuzu (src/data/players) + src/data/xoxTrophies.ts.
  * GÖRSEL KURALI: futbolcu fotoğrafı, avatar, silüet, arma veya forma görseli YOKTUR; yalnızca tipografi ve renk.
  */
+import { trackAch } from '../lib/achievements';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Scene, SceneButton, SceneChoices, SceneLink, SceneSeg, SceneStats, SceneSteps, SubPage } from './Scene';
 import { SceneArt } from './ModeArt';
@@ -57,6 +58,7 @@ function LocalXox({ onActiveChange, onOnline }: { onActiveChange: (active: boole
     if (!match || !over || recorded.current) return;
     recorded.current = true;
     economy.award('local');
+    trackAch({ k: 'local', mode: 'xox' });
     setStore((s) => saveXox(addMatch(s, { date: new Date().toISOString(), names: match.settings.names, score: match.score, draws: match.draws, difficulty: match.settings.difficulty })));
   }, [over]); // eslint-disable-line react-hooks/exhaustive-deps
 

@@ -1764,3 +1764,44 @@ svg.acct-av{background:none}
 .prof-link small{color:var(--muted);font-size:13px}
 .prof-link i{font-style:normal;font-size:22px;color:var(--muted)}
 .prof-foot a{color:inherit}
+
+/* ------------------------------ Başarım rozetleri ------------------------------ */
+.ach-sec h2{margin:0}
+.ach-count{font-weight:800;color:var(--green-ink,#0b7a5a);background:#e6fcf5;border-radius:999px;padding:2px 10px;font-size:13px}
+.ach-showcase{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0 6px}
+.ach-slot{display:flex;flex-direction:column;align-items:center;gap:4px;background:#f6fafd;border:1px solid #e3edf5;border-radius:14px;padding:10px 4px;cursor:pointer;font:inherit;color:inherit;text-align:center}
+.ach-slot b{font-size:12.5px;line-height:1.2}
+.ach-slot small{font-size:11px;color:var(--muted)}
+.ach-slot.empty{cursor:default;border-style:dashed}
+.ach-medal{display:inline-grid;place-items:center;border-radius:50%;position:relative;flex:none;box-shadow:inset 0 -3px 0 #0002,0 2px 6px #0002;border:3px solid #fff}
+.ach-medal.empty{background:#eef3f7;box-shadow:none;border:2px dashed #cbd8e3}
+.ach-medal .ach-ic{line-height:1;filter:drop-shadow(0 1px 1px #0003)}
+.ach-medal.t-bronz{background:radial-gradient(circle at 35% 30%,#f3c39a,#c87f45 70%,#9c5a2a)}
+.ach-medal.t-gumus{background:radial-gradient(circle at 35% 30%,#ffffff,#c3ccd6 65%,#8e9aa8)}
+.ach-medal.t-altin{background:radial-gradient(circle at 35% 30%,#fff3bf,#f5b70a 65%,#c98a00)}
+.ach-medal.t-efsane{background:conic-gradient(from 0deg,#845ef7,#22b8cf,#12b886,#f5a623,#ee5267,#845ef7)}
+.ach-medal.locked{background:#e9eef3;filter:grayscale(1);opacity:.7}
+.ach-hint{color:var(--muted);font-size:13px;margin:6px 0}
+.ach-all-btn{width:100%}
+.ach-group h3{font-size:14px;margin:14px 0 8px;color:var(--muted)}
+.ach-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px}
+.ach-cell{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px 4px;border-radius:12px;background:#f6fafd;border:1px solid #e3edf5;font:inherit;color:inherit;cursor:pointer;text-align:center}
+.ach-cell b{font-size:12px;line-height:1.2}
+.ach-cell small{font-size:11px;color:var(--muted)}
+.ach-cell.got{background:#fff;border-color:#c3fae8}
+.ach-cell.pinned{border-color:var(--gold,#f5a623);box-shadow:0 0 0 2px #f5a62355}
+.ach-bar{width:80%;height:5px;border-radius:3px;background:#e3edf5;overflow:hidden}
+.ach-bar i{display:block;height:100%;background:var(--green,#12b886)}
+.ach-detail{text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px}
+.ach-detail h3{margin:4px 0 0}
+.ach-detail p{margin:2px 0}
+.ach-detail .row{align-self:stretch;margin-top:8px}
+.ach-tier{font-size:12px;font-weight:800;border-radius:999px;padding:2px 10px;color:#1f3447;background:#eef3f7}
+.ach-tier.t-bronz{background:#f8dcc5}.ach-tier.t-gumus{background:#e3e8ee}.ach-tier.t-altin{background:#fff3bf}.ach-tier.t-efsane{background:#e5dbff}
+.ach-toasts{position:fixed;top:calc(env(safe-area-inset-top,0px) + 64px);left:50%;transform:translateX(-50%);z-index:1200;display:flex;flex-direction:column;gap:8px;pointer-events:none;width:min(92vw,360px)}
+.ach-toast{display:flex;align-items:center;gap:12px;background:#fff;border-radius:16px;padding:10px 14px;box-shadow:0 8px 24px #1f344733;border:2px solid #ffe066;animation:ach-in .45s cubic-bezier(.2,1.4,.4,1)}
+.ach-toast.t-efsane{border-color:#b197fc}
+.ach-toast span{display:flex;flex-direction:column}
+.ach-toast small{font-size:12px;color:var(--muted);font-weight:700}
+.ach-toast b{font-size:16px}
+@keyframes ach-in{from{transform:translateY(-16px) scale(.9);opacity:0}to{transform:none;opacity:1}}

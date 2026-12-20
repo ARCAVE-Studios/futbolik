@@ -5,6 +5,7 @@
  * Soru kartı, tahmin kutusu ve cevap ekranı yerel oyunla aynı bileşenlerdir (PlayScreen.tsx). Fark: iki oyuncu aynı anda
  * tahmin eder, rakibin tahmini cevap açıklanana dek görünmez; cevap birkaç saniye gösterilip kendiliğinden sonraki soruya geçilir.
  */
+import { trackAch } from '../lib/achievements';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { confettiParty, sfx } from '../lib/fx';
 import { formatNumber } from '../lib/number';
@@ -135,6 +136,7 @@ function QuizOver({ s, net, session, onReplay, onHome }: { s: QuizState; net: Ne
   const { award } = useEconomy();
   useEffect(() => {
     award(s.winner === null ? 'online-draw' : s.winner === me ? 'online-win' : 'online-lose');
+    trackAch({ k: 'online', mode: 'yakin', result: s.winner === null ? 'draw' : s.winner === me ? 'win' : 'lose' });
     if (lost) { sfx.wrong(); return; }
     sfx.win();
     if (s.winner !== null) { const t = setTimeout(confettiParty, 250); return () => clearTimeout(t); }

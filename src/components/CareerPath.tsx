@@ -2,6 +2,7 @@
  * Kariyer Yolu modu.
  * GÖRSEL KURALI: futbolcu fotoğrafı, avatar, silüet, kulüp arması veya forma görseli YOKTUR; yalnızca metin ve kartlar.
  */
+import { trackAch } from '../lib/achievements';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Scene, SceneButton, SceneLink, SceneSeg, SceneStats, SceneSteps, SubPage } from './Scene';
 import { SceneArt } from './ModeArt';
@@ -69,6 +70,7 @@ export function CareerPath({ onActiveChange }: { onActiveChange: (active: boolea
     const r = recordGame({ id: `${Date.now()}`, level: g.level, score: sum.total, correct: sum.correct, at: new Date().toISOString() });
     setStore(r.store);
     award(scoreOutcome(sum.total, MAX_SCORE));
+    trackAch({ k: 'kp', score: sum.total, max: MAX_SCORE });
     setEnd({ done: g.done, level: g.level, prevBest: r.prevBest, newRecord: r.newRecord });
     setGame(null);
     setView('end');
@@ -81,6 +83,7 @@ export function CareerPath({ onActiveChange }: { onActiveChange: (active: boolea
       const res = recordDaily({ date: today, qid: r.qid, foundAt: r.foundAt, total: r.total, marks: r.marks, at: new Date().toISOString() });
       setStore(res.store);
       award(r.status === 'won' ? 'win' : 'lose');
+      trackAch({ k: 'kpDaily', won: r.status === 'won' });
     }
   };
 

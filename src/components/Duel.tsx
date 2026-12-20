@@ -6,6 +6,7 @@
  * veri tabanı bağlantısı src/lib/duel/world.ts içindedir. Oturum yerel (aynı cihazda iki oyuncu) ya da çevrimiçi (oda kodlu,
  * src/components/OnlineDuel.tsx) olabilir; çevrimiçide bu ekran yalnızca kendi koltuğunun hamlelerini gösterir.
  */
+import { trackAch } from '../lib/achievements';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Scene, SceneButton, SceneChoices, SceneLink, SceneStats, SceneSteps } from './Scene';
 import { SceneArt } from './ModeArt';
@@ -505,6 +506,7 @@ function DuelOver({ s, net, me, onReplay, onHome }: { s: DuelState; net: NetStat
   useEffect(() => {
     // Maç ödülü (bileşen her maç sonunda bir kez açılır; rövanş yeni bir maç sonudur)
     award(net && me !== null ? (s.winner === null ? 'online-draw' : s.winner === me ? 'online-win' : 'online-lose') : 'local');
+    trackAch(net && me !== null ? { k: 'online', mode: s.mode, result: s.winner === null ? 'draw' : s.winner === me ? 'win' : 'lose' } : { k: 'local', mode: s.mode });
     if (lost) { sfx.wrong(); return; }
     sfx.win();
     if (s.winner !== null) { const t = setTimeout(confettiParty, 250); return () => clearTimeout(t); }

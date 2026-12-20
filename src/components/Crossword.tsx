@@ -2,6 +2,7 @@
  * Futbol Çengel Bulmaca: tek kişilik, seviye seviye ilerleyen gazete tipi çengel bulmaca.
  * GÖRSEL KURALI: futbolcu fotoğrafı, avatar, silüet, arma veya forma görseli YOKTUR; yalnızca metin ve ızgara.
  */
+import { trackAch } from '../lib/achievements';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Scene, SceneButton, SceneStats, SceneSteps } from './Scene';
 import { SceneArt } from './ModeArt';
@@ -164,6 +165,7 @@ function Level({ level, onStore, onMap, onNext }: { level: number; onStore: (s: 
     onStore(r.store);
     // Bölüm ilk kez bitince galibiyet ödülü (aynı bölümü tekrar çözmek ödül vermez)
     if (r.first) award('win');
+    trackAch({ k: 'cw', level, stars });
     setWin({ level, stars, hints: nextHints, ms, first: r.first, improved: r.improved });
     setTimeout(() => { sfx.fanfare(); confettiParty(); }, 350);
   };

@@ -3,6 +3,7 @@
  * Anlatıcı telefonu tutar, takım arkadaşları tahmin eder; rakip takımdan biri yasak kelimeleri kontrol eder.
  * GÖRSEL KURALI: futbolcu fotoğrafı, avatar, silüet, arma veya forma görseli YOKTUR; yalnızca metin.
  */
+import { trackAch } from '../lib/achievements';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Scene, SceneButton, SceneSeg, SceneStats, SceneSteps } from './Scene';
 import { SceneArt } from './ModeArt';
@@ -44,7 +45,7 @@ export function Tabu({ onActiveChange }: { onActiveChange: (active: boolean) => 
   useEffect(() => {
     if (!game || (game.phase !== 'summary' && game.phase !== 'end')) return;
     const ending = game.phase === 'end' && !recorded.current;
-    if (ending) { recorded.current = true; economy.award('local'); }
+    if (ending) { recorded.current = true; economy.award('local'); trackAch({ k: 'local', mode: 'tabu' }); }
     setStore((prev) => {
       let s = markSeen(prev, shownCards(game), TABU_CARDS.length);
       if (ending) s = addGame(s, { date: new Date().toISOString(), teams: game.settings.teams, scores: scores(game) });
