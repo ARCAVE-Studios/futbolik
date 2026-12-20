@@ -34,7 +34,7 @@ import { DIFFICULTY_LABEL, type Difficulty } from '../lib/xox';
 import { BombaOnlinePlay } from './BombaOnline';
 import { getBombaWorld } from './Bomba';
 import { OnlineBombaSession, bombaDataVersion } from '../lib/bombaOnline';
-import { BOMBA_BANK_MS, BOMBA_TARGET } from '../lib/bomba';
+import { BOMBA_BANK_MS, BOMBA_INC_MS, BOMBA_TARGET } from '../lib/bomba';
 
 export const ROOM_MODE_TITLE: Record<RoomMode, string> = { ...MODE_TITLE, yakin: 'Yakın Olan Kazanır', xox: 'Futbol X-O-X', bomba: 'Saatli Bomba' };
 const isQuiz = (m: RoomMode) => m === 'yakin';
@@ -307,7 +307,7 @@ export function OnlineDuel({ mode, joinCode, autoFind, onActiveChange, onHome, o
         : roomMode === 'xox'
           ? `Sırayla kare alırsınız; rakibin hangi kareyi seçtiğini ve cevabını anında görürsün. Rastgele maçlar ${DIFFICULTY_LABEL[XOX_MATCH_DEFAULTS.difficulty]} zorlukta, hamle ${XOX_MATCH_DEFAULTS.turnSec} sn, ${XOX_MATCH_DEFAULTS.target} galibiyete.`
           : roomMode === 'bomba'
-            ? `Kritere uyan futbolcuları sırayla yazarsınız; her birinizin raund başına toplam ${BOMBA_BANK_MS / 1000} saniyesi var. Bomba yanlış yazanda ya da süresi bitende patlar; ilk ${BOMBA_TARGET} puan kazanır.`
+            ? `Kritere uyan futbolcuları sırayla yazarsınız; her biriniz raunda ${BOMBA_BANK_MS / 1000} saniyeyle başlar, her doğru cevapta +${BOMBA_INC_MS / 1000} sn eklenir. Bomba yanlış yazanda ya da süresi bitende patlar; ilk ${BOMBA_TARGET} puan kazanır.`
           : `Doğruyu ilk yazan puanı alır; ilk ${TARGET_SCORE} puan kazanır.`}</p>
       <section className="scene-card online-friend">
         <h2>Arkadaşınla oyna</h2>

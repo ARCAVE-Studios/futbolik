@@ -17,7 +17,7 @@ import { NATIONS } from '../data/nations';
 import { OnlineSession, type GameAction, type NetGameState, type OnlineGame, type OnlineSessionOptions } from './duel/online';
 import { xoxDataVersion } from './xoxOnline';
 import {
-  BOMBA_BANK_MS, BOMBA_TARGET, MIN_KNOWN, answer, critKey, generateCrit, isMatchOver, matchWinner, newMatch, nextRound, tick, validCrit,
+  BOMBA_BANK_MS, BOMBA_INC_MS, BOMBA_TARGET, BOMBA_NATIONS, BOMBA_TEAMS, MIN_KNOWN, answer, critKey, generateCrit, isMatchOver, matchWinner, newMatch, nextRound, tick, validCrit,
   type BombaFeedback, type BombaMatch, type BombaWorld, type Rng, type Seat,
 } from './bomba';
 
@@ -37,7 +37,7 @@ export interface BombaNetState extends NetGameState {
 export type BombaIntent = { type: 'answer'; seat: Seat; text: string; pickedId: string | null };
 
 /** Kural sürümü: kriter üretimi ya da süre değişirse artırılır (eski sürümle eşleşmesin) */
-const RULES = `r1:${BOMBA_BANK_MS}:${BOMBA_TARGET}:${MIN_KNOWN}`;
+const RULES = `r2:${BOMBA_BANK_MS}:${BOMBA_INC_MS}:${BOMBA_TARGET}:${MIN_KNOWN}:${BOMBA_TEAMS}:${BOMBA_NATIONS}`;
 export const bombaDataVersion = () => `bomba:${RULES}:${xoxDataVersion()}`;
 
 const NATION_SET = new Set(NATIONS.map((n) => n.name));
@@ -121,7 +121,9 @@ export function validBombaState(v: unknown, world?: BombaWorld): v is BombaNetSt
   if (!m || typeof m !== 'object' || !Array.isArray(m.score) || m.score.length !== 2 || !Array.isArray(m.seen) || !m.round) return false;
   const r = m.round;
   if (!isSeat(r.turn) || !isSeat(r.starter) || !Array.isArray(r.chain) || !Array.isArray(r.bank) || r.bank.length !== 2 || !Array.isArray(r.answers)) return false;
-  if (!r.bank.every((x) => typeof x === 'number' && x >= 0 && x <= BOMBA_BANK_MS)) return false;
+  // Artırım yüzünden süre başlangıcı aşabilir: en fazla başlangıç + (zincirdeki cevap sayısı × artırım)
+  const maxBank = BOMBA_BANK_MS + r.chain.length * BOMBA_INC_MS;
+  if (!r.bank.every((x) => typeof x === 'number' && x >= 0 && x <= maxBank)) return false;
   for (const c of r.chain) if (!(c && isSeat(c.seat) && typeof c.playerId === 'string' && (!world || world.pool.byId.has(c.playerId)))) return false;
   if (r.boom !== null && !(r.boom && isSeat(r.boom.seat) && (r.boom.reason === 'wrong' || r.boom.reason === 'timeout'))) return false;
   return validCrit(r.crit, NATION_SET);
