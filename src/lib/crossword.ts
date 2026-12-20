@@ -8,9 +8,10 @@
  *  - rightDown → cevap sağdaki hücreden başlar, aşağı gider (kırık ok)
  *  - downRight → cevap alttaki hücreden başlar, sağa gider (kırık ok)
  *
- * 60 sabit seviye vardır. Bulmacalar oyunda üretilmez: tools/crossword/build-levels.ts aşağıdaki algoritmayla
+ * 100 sabit seviye vardır. Bulmacalar oyunda üretilmez: tools/crossword/build-levels.ts aşağıdaki algoritmayla
  * hepsini sırayla üretir (önceki seviyelerde çıkan kelimeleri cezalandırarak) ve src/data/crosswordLevels.ts'e yazar.
- * Kademe ilerledikçe ızgara büyür (7×7 → 10 sütun × 13 satır), kelime sayısı ve zor kelime oranı artar.
+ * Kademe ilerledikçe ızgara büyür (7×7 → 10 sütun × 16 satır), kelime sayısı ve zor kelime oranı artar.
+ * İlk 60 seviye Aralık 2026'daki hâliyle sabittir (oyuncuların ilerlemesi bozulmasın); 61–100 sonradan eklendi.
  *
  * Algoritma (açgözlü yerleştirme + birçok deneme):
  *  1. Seviyenin zorluk ağırlıklarına göre bankadan kelimeler çekilir.
@@ -56,14 +57,14 @@ export interface CwPuzzle {
 
 // ——— Seviyeler ———
 
-/** Bulmaca sayısı: 60 sabit seviye. Bulmacalar önceden üretilip src/data/crosswordLevels.ts'e yazılır. */
-export const MAX_LEVEL = 60;
+/** Bulmaca sayısı: 100 sabit seviye. Bulmacalar önceden üretilip src/data/crosswordLevels.ts'e yazılır. */
+export const MAX_LEVEL = 100;
 
 /** rows = yükseklik, cols = genişlik. Telefonda okunabilsin diye genişlik en çok 10; büyüme aşağı doğru. */
 export interface LevelSpec { rows: number; cols: number; weights: [number, number, number]; tier: number }
-export const TIERS = ['Isınma Turu', 'Amatör Lig', '1. Lig', 'Süper Lig', 'Avrupa Kupaları', 'Dünya Kupası'] as const;
-/** Her kademenin ilk seviyesi (son eleman: MAX_LEVEL + 1) */
-export const TIER_START = [1, 9, 19, 31, 43, 53, MAX_LEVEL + 1];
+export const TIERS = ['Isınma Turu', 'Amatör Lig', '1. Lig', 'Süper Lig', 'Avrupa Kupaları', 'Şampiyonlar Ligi', 'Dünya Kupası', 'Altın Top', 'Efsaneler'] as const;
+/** Her kademenin ilk seviyesi (son eleman: MAX_LEVEL + 1). İlk altı kademenin sınırları ve ızgaraları değişmemeli. */
+export const TIER_START = [1, 9, 19, 31, 43, 53, 61, 73, 87, MAX_LEVEL + 1];
 
 const TIER_SPECS: Omit<LevelSpec, 'tier'>[] = [
   { rows: 7, cols: 7, weights: [1, 0, 0] },
@@ -72,6 +73,9 @@ const TIER_SPECS: Omit<LevelSpec, 'tier'>[] = [
   { rows: 11, cols: 9, weights: [0.35, 0.5, 0.15] },
   { rows: 12, cols: 10, weights: [0.2, 0.5, 0.3] },
   { rows: 13, cols: 10, weights: [0.1, 0.45, 0.45] },
+  { rows: 14, cols: 10, weights: [0.05, 0.4, 0.55] },
+  { rows: 15, cols: 10, weights: [0.03, 0.35, 0.62] },
+  { rows: 16, cols: 10, weights: [0, 0.25, 0.75] },
 ];
 
 export function levelSpec(level: number): LevelSpec {
@@ -287,7 +291,7 @@ export interface GenerateOptions {
 
 /**
  * Seviyenin bulmacasını algoritmayla üretir (aynı seviye + aynı seçenekler = aynı bulmaca).
- * Oyunda kullanılmaz: tools/crossword/build-levels.ts bununla 60 bulmacayı üretip dosyaya yazar.
+ * Oyunda kullanılmaz: tools/crossword/build-levels.ts bununla bulmacaları üretip dosyaya yazar.
  */
 export function generatePuzzle(level: number, opts: GenerateOptions = {}): CwPuzzle {
   const spec = levelSpec(level);
@@ -338,7 +342,7 @@ function assemble(level: number, rows: number, cols: number, specs: WordSpec[]):
   return { level, rows, cols, solution, clueCells, words, sig };
 }
 
-// ——— Hazır 60 bulmaca ———
+// ——— Hazır bulmacalar ———
 
 const ARROW_CODE: Record<ArrowDir, string> = { right: 'r', down: 'd', rightDown: 'R', downRight: 'D' };
 const CODE_ARROW: Record<string, ArrowDir> = { r: 'right', d: 'down', R: 'rightDown', D: 'downRight' };
