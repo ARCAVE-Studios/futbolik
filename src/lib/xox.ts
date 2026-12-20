@@ -122,16 +122,26 @@ export class XoxWorld {
     return f;
   }
 
-  teamTier(d: Difficulty): string[] {
+  /** Tanınırlığa göre ilk n kulüp + Türk büyükleri */
+  teamTop(n: number): string[] {
     const ranked = ALL_TEAMS.map((t) => t.id).filter((id) => this.base.teamSet(id).size >= 120).sort((a, b) => this.fame(b) - this.fame(a));
-    const n = d === 'easy' ? 24 : d === 'normal' ? 60 : ranked.length;
     return [...new Set([...ranked.slice(0, n), ...TR_BIG])];
   }
 
-  nationTier(d: Difficulty): string[] {
+  teamTier(d: Difficulty): string[] {
+    // Aralık 2026: her seviye ~%25 kolaylaştırıldı (Eyüp: alt lig / az bilinen kulüpler çıkıyordu). Eskisi 24 / 60 / hepsi.
+    return this.teamTop(d === 'easy' ? 18 : d === 'normal' ? 40 : 80);
+  }
+
+  /** Tanınmış futbolcusu en çok olan ilk n milli takım */
+  nationTop(n: number): string[] {
     const known = (name: string) => { let k = 0; for (const id of this.base.natSet(name)) if (this.pool.byId.get(id)!.popularity >= KNOWN) k++; return k; };
-    const ranked = NATIONS.map((n) => ({ n: n.name, k: known(n.name) })).filter((x) => x.k >= 15).sort((a, b) => b.k - a.k).map((x) => x.n);
-    return ranked.slice(0, d === 'easy' ? 14 : d === 'normal' ? 26 : 45);
+    const ranked = NATIONS.map((x) => ({ n: x.name, k: known(x.name) })).filter((x) => x.k >= 15).sort((a, b) => b.k - a.k).map((x) => x.n);
+    return ranked.slice(0, n);
+  }
+
+  nationTier(d: Difficulty): string[] {
+    return this.nationTop(d === 'easy' ? 11 : d === 'normal' ? 20 : 34);
   }
 }
 
@@ -166,9 +176,9 @@ function shuffle<T>(a: T[], rng: Rng): T[] {
 /** Bir karenin bu zorlukta "oynanabilir" sayılması için yeterli cevap var mı? */
 export function cellOk(world: XoxWorld, ids: string[], d: Difficulty): boolean {
   const pop = (id: string) => world.pool.byId.get(id)!.popularity;
-  if (d === 'easy') return ids.filter((id) => pop(id) >= KNOWN).length >= 3;
-  if (d === 'normal') return ids.filter((id) => pop(id) >= 25).length >= 2;
-  return ids.some((id) => pop(id) >= 15);
+  if (d === 'easy') return ids.filter((id) => pop(id) >= KNOWN).length >= 4;
+  if (d === 'normal') return ids.filter((id) => pop(id) >= 30).length >= 3;
+  return ids.some((id) => pop(id) >= 20);
 }
 
 const KIND_WEIGHTS: [BoardKind, number][] = [['teams', 0.4], ['mixed', 0.35], ['attrs', 0.25]];
