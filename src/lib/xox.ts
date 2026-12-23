@@ -129,8 +129,8 @@ export class XoxWorld {
   }
 
   teamTier(d: Difficulty): string[] {
-    // Aralık 2026: her seviye ~%25 kolaylaştırıldı (Eyüp: alt lig / az bilinen kulüpler çıkıyordu). Eskisi 24 / 60 / hepsi.
-    return this.teamTop(d === 'easy' ? 18 : d === 'normal' ? 40 : 80);
+    // Aralık 2026: iki kez kolaylaştırıldı (Eyüp: alt lig / az bilinen kulüpler çıkıyordu). 24/60/hepsi → 18/40/80 → 14/30/60.
+    return this.teamTop(d === 'easy' ? 14 : d === 'normal' ? 30 : 60);
   }
 
   /** Tanınmış futbolcusu en çok olan ilk n milli takım */
@@ -141,7 +141,7 @@ export class XoxWorld {
   }
 
   nationTier(d: Difficulty): string[] {
-    return this.nationTop(d === 'easy' ? 11 : d === 'normal' ? 20 : 34);
+    return this.nationTop(d === 'easy' ? 9 : d === 'normal' ? 15 : 26);
   }
 }
 
@@ -176,9 +176,9 @@ function shuffle<T>(a: T[], rng: Rng): T[] {
 /** Bir karenin bu zorlukta "oynanabilir" sayılması için yeterli cevap var mı? */
 export function cellOk(world: XoxWorld, ids: string[], d: Difficulty): boolean {
   const pop = (id: string) => world.pool.byId.get(id)!.popularity;
-  if (d === 'easy') return ids.filter((id) => pop(id) >= KNOWN).length >= 4;
-  if (d === 'normal') return ids.filter((id) => pop(id) >= 30).length >= 3;
-  return ids.some((id) => pop(id) >= 20);
+  if (d === 'easy') return ids.filter((id) => pop(id) >= KNOWN).length >= 5;
+  if (d === 'normal') return ids.filter((id) => pop(id) >= KNOWN).length >= 3;
+  return ids.filter((id) => pop(id) >= 25).length >= 2;
 }
 
 const KIND_WEIGHTS: [BoardKind, number][] = [['teams', 0.4], ['mixed', 0.35], ['attrs', 0.25]];
