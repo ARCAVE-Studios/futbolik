@@ -335,5 +335,8 @@ describe('eşleşme anında kaybolan mesajlar', () => {
     h.s.tick(); g.s.tick(); bus.flush();
     expect(h.s.hasState()).toBe(true);
     expect(g.s.hasState()).toBe(true);
+    expect(h.s.getState().phase).toBe('pick');
+    expect(g.s.getState().phase).toBe('pick');
+    expect(g.s.getNet().live).toBe(true);
   });
 });

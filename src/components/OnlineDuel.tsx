@@ -178,8 +178,8 @@ export function OnlineDuel({ mode, joinCode, autoFind, onActiveChange, onHome, o
       setPhase({ k: 'room', info, session });
     } catch (e) {
       console.warn('[online düello]', e);
-      // Eşleşme kurulmuştu ama odaya girilemedi: oda kapanır, rakip boşuna beklemez
-      if (info?.matched) exiting.current = leaveRoom(info.code);
+      // Eşleşilen ya da yeni kurulan odaya girilemedi: oda kapanır. Kodla girilen arkadaş odası açık kalır (yeniden denenebilir)
+      if (info && !('join' in how)) exiting.current = leaveRoom(info.code);
       setError(e instanceof RoomError ? ROOM_ERROR_TEXT[e.reason] : ROOM_ERROR_TEXT.unavailable);
       setPhase({ k: 'menu' });
       if ('join' in how) setRoomInUrl(null);
