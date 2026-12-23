@@ -35,11 +35,13 @@ export const BOMBA_TARGET = 3;
  * kulüp ve milliyetler, her kriterde en az bu kadar tanınmış cevap.
  * Aralık 2026 (Eyüp: zorluk %10-12 düşsün): 20 → 25, kulüp 24 → 21, milliyet 14 → 12. Ölçüm (1.500 kriter):
  * tanınmış cevap sayısının medyanı 32 → 36 (+%12,5), geometrik ortalaması 34,5 → 37,7 (+%9).
+ * Aralık 2026, 2. revize (Eyüp: kriterler daha da basit olsun): 25 → 30, kulüp 21 → 18, milliyet 12 → 10, en zor tür
+ * olan "milliyet + kulüp" (TN) çıkarıldı. Ölçüm (1.500 kriter): medyan 36 → 42, geometrik ortalama 37,7 → 45,6, en zor %10'luk dilim 26 → 31.
  */
-export const MIN_KNOWN = 25;
+export const MIN_KNOWN = 30;
 /** Kriterlerde kullanılan kulüp (tanınırlık sırasıyla ilk n + Türk büyükleri) ve milliyet sayısı */
-export const BOMBA_TEAMS = 21;
-export const BOMBA_NATIONS = 12;
+export const BOMBA_TEAMS = 18;
+export const BOMBA_NATIONS = 10;
 /** Tanınmış futbolcu eşiği (Vikipedi dil sayısı); Türk kulübü/milliyeti içeren kriterde daha düşük */
 export const KNOWN_POP = 30;
 export const KNOWN_POP_TR = 15;
@@ -158,7 +160,12 @@ export class BombaWorld {
   }
 }
 
-const KIND_WEIGHTS: [CritKind, number][] = [['TT', 0.27], ['TN', 0.2], ['TC', 0.2], ['NC', 0.12], ['TP', 0.1], ['CC', 0.07], ['C', 0.04]];
+/**
+ * Tür ağırlıkları. TN ("Milliyeti X olan, Y formasını giymiş") en az tanınmış cevabı olan türdü ve MIN_KNOWN 30'da
+ * neredeyse hiç kriteri kalmıyor; 2. revizede çıkarıldı (eskisi TT .27, TN .2, TC .2, NC .12, TP .1, CC .07, C .04).
+ * Payı daha çok cevabı olan türlere (TC, NC, TP, CC) dağıtıldı.
+ */
+const KIND_WEIGHTS: [CritKind, number][] = [['TT', 0.3], ['TC', 0.25], ['NC', 0.15], ['TP', 0.14], ['CC', 0.11], ['C', 0.05]];
 function pickKind(rng: Rng): CritKind {
   let r = rng();
   for (const [k, w] of KIND_WEIGHTS) { if (r < w) return k; r -= w; }

@@ -40,6 +40,9 @@ describe('Saatli Bomba kriterleri', () => {
       kinds.add(critKind(c));
     }
     expect(kinds.size).toBeGreaterThanOrEqual(5);
+    // 2. revize: en zor tür (milliyet + kulüp) artık gelmez, eşik 30 tanınmış cevap
+    expect(kinds.has('TN')).toBe(false);
+    expect(MIN_KNOWN).toBe(30);
   });
 
   it('anlamsız ya da aşırı kolay kriterler seçilmez', () => {
