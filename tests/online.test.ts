@@ -317,3 +317,26 @@ describe('çevrimiçi düello oturumu', () => {
     expect(guest.getNet().ended).toBe('version');
   });
 });
+
+describe('eşleşme anında kaybolan mesajlar', () => {
+  it('ilk selamlar kaybolsa da selam yinelenir ve maç başlar', () => {
+    let now = 1_000_000;
+    const bus = new Bus();
+    const mk = (role: 'host' | 'guest', id: string) => {
+      const t = new MemTransport(bus, id);
+      return { t, s: new OnlineDuelSession({ mode: 'teams', role, code: 'ABCDE', selfName: id, transport: t, world: fake, version: 'v', clock: () => now, autoTick: false, storage: null }) };
+    };
+    const h = mk('host', 'H'), g = mk('guest', 'G');
+    // İki taraf bağlanır ama o anki bütün mesajlar kaybolur
+    for (const x of [h, g]) { x.t.up = true; x.t.statFns.forEach((f) => f('online')); }
+    bus.queue = [];
+    expect(h.s.hasState()).toBe(false);
+    now += 3000;
+    h.s.tick(); g.s.tick(); bus.flush();
+    expect(h.s.hasState()).toBe(true);
+    expect(g.s.hasState()).toBe(true);
+    expect(h.s.getState().phase).toBe('pick');
+    expect(g.s.getState().phase).toBe('pick');
+    expect(g.s.getNet().live).toBe(true);
+  });
+});
