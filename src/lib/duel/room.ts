@@ -43,7 +43,7 @@ function toRoomError(e: unknown): RoomError {
   if (/room_full|53400/.test(m)) return new RoomError('full');
   if (/rate_limited|54000/.test(m)) return new RoomError('rate');
   if (/PGRST202|Could not find the function|42883/.test(m)) return new RoomError('setup');
-  if (/fetch|network|Failed/i.test(m)) return new RoomError('network');
+  if (/fetch|network|Failed|abort/i.test(m)) return new RoomError('network');
   return new RoomError('unavailable', err?.message);
 }
 
@@ -64,10 +64,13 @@ async function client(): Promise<SupabaseClient> {
   return sb;
 }
 
-async function rpc(fn: string, args: Record<string, unknown>): Promise<unknown> {
+/** `timeoutMs`: yanıt bu sürede gelmezse istek iptal edilir (network hatası) */
+async function rpc(fn: string, args: Record<string, unknown>, timeoutMs?: number): Promise<unknown> {
   const sb = await client();
   let res;
-  try { res = await sb.rpc(fn, args); } catch (e) { throw toRoomError(e); }
+  const abort = timeoutMs ? new AbortController() : null;
+  const timer = abort ? setTimeout(() => abort.abort(), timeoutMs) : undefined;
+  try { res = await (abort ? sb.rpc(fn, args).abortSignal(abort.signal) : sb.rpc(fn, args)); } catch (e) { throw toRoomError(e); } finally { clearTimeout(timer); }
   if (res.error) throw toRoomError(res.error);
   return res.data;
 }
@@ -80,13 +83,27 @@ export async function joinRoom(code: string): Promise<RoomInfo> {
   return parseRoom(await rpc('join_duel_room', { p_code: code }));
 }
 
+/** Askıda kalan bir istek aramayı durdurmasın */
+const FIND_TIMEOUT_MS = 8000;
+
+/** Arama sırasında geçici sayılan hatalar: arama bitmez, sonraki turda yeniden denenir */
+export const isTransient = (e: unknown) => !(e instanceof RoomError) || e.reason === 'network' || e.reason === 'unavailable';
+
+/** Oda kapandı mı? (rakip vazgeçti). Emin olunamazsa (ağ hatası) false. */
+export async function isRoomClosed(code: string): Promise<boolean> {
+  try {
+    const { data, error } = await (await client()).from('duel_rooms').select('status').eq('code', code).maybeSingle();
+    return !error && (!data || data.status === 'closed');
+  } catch { return false; }
+}
+
 /**
- * "Rakip bul": kuyruğa girer / kuyruktaki kaydı tazeler (supabase/migrations/004_matchmaking.sql, find_match).
+ * "Rakip bul": kuyruğa girer / kuyruktaki kaydı tazeler (supabase/migrations/014_matchmaking_hardening.sql, find_match).
  * Rakip bulunduysa oda bilgisini, yoksa null döner. Bekleyen oyuncu bunu MATCH_POLL_MS aralıkla çağırır;
  * her çağrı aynı zamanda "hâlâ buradayım" sinyalidir (15 sn sinyal vermeyen kuyruktan düşer).
  */
 export async function findMatch(mode: RoomMode, version: string): Promise<RoomInfo | null> {
-  const r = (await rpc('find_match', { p_mode: mode, p_ver: version })) as { status?: string; room?: unknown } | null;
+  const r = (await rpc('find_match', { p_mode: mode, p_ver: version }, FIND_TIMEOUT_MS)) as { status?: string; room?: unknown } | null;
   if (r?.status !== 'matched') return null;
   return { ...parseRoom(r.room), matched: true };
 }

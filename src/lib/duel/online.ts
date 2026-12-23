@@ -94,6 +94,9 @@ export const PROTOCOL = 2;
 /** Rakip bu kadar süre geri dönmezse maç biter */
 export const RECONNECT_MS = 60_000;
 const TICK_MS = 200;
+/** Maç başlamadıysa selam bu aralıkla, en çok HELLO_TRIES kez yinelenir (ilk selam/durum mesajı kaybolduysa) */
+const HELLO_RETRY_MS = 2500;
+const HELLO_TRIES = 8;
 const SAVE_KEY = 'fsg.duelroom.v1';
 /** Kayıtlı oyun bu kadar eskiyse geri yüklenmez */
 const SAVE_MAX_AGE = 10 * 60_000;
@@ -313,6 +316,10 @@ export class OnlineSession<S extends NetGameState, I extends { type: string }> i
     if (this.oppId && !this.oppPresent && this.oppGoneAt !== null && now - this.oppGoneAt > RECONNECT_MS && this.state && this.state.phase !== 'over') {
       this.endByForfeit('opponent-left', this.seat === 0 ? 1 : 0); return;
     }
+    if (!this.state && this.link === 'online' && this.helloTries < HELLO_TRIES && now - this.lastHelloAt >= HELLO_RETRY_MS) {
+      this.helloTries++;
+      this.sendHello(false);
+    }
     if (this.role === 'guest') {
       // Saat farkını ilk saniyelerde sık, sonra seyrek ölç
       const every = this.pings < 5 ? 1000 : 10_000;
@@ -325,6 +332,8 @@ export class OnlineSession<S extends NetGameState, I extends { type: string }> i
     if (now - this.lastSave > 2000) this.save(now);
   }
   private lastPingAt = 0;
+  private lastHelloAt = 0;
+  private helloTries = 0;
 
   private sendPing(now: number) {
     this.lastPingAt = now;
@@ -475,6 +484,7 @@ export class OnlineSession<S extends NetGameState, I extends { type: string }> i
     const now = this.clock();
     if (s === 'online') {
       this.linkLostAt = null;
+      this.helloTries = 0;
       this.sendHello(false);
     } else if (this.linkLostAt === null) this.linkLostAt = now;
     if (this.role === 'host') this.updatePause(now);
@@ -483,6 +493,7 @@ export class OnlineSession<S extends NetGameState, I extends { type: string }> i
 
   private sendHello(reply: boolean) {
     if (this.link !== 'online') return;
+    this.lastHelloAt = this.clock();
     this.t.send({ t: 'hello', from: this.t.selfId, role: this.role, name: this.opts.selfName, ver: this.opts.version, proto: PROTOCOL, reply, avatar: this.opts.selfAvatar ?? null, team: this.opts.selfTeam ?? null, look: this.opts.selfLook ?? NO_LOOK });
   }
 

@@ -1,6 +1,6 @@
 /**
  * Çevrimiçi oyun: lobi (rakip bul / oda kur / koda katıl), rakip arama, bekleme odası ve oyun ekranı.
- * "Rakip bul": find_match kuyruğu (supabase/migrations/004_matchmaking.sql). Eşleşince sunucu odayı kurar; oyun oda
+ * "Rakip bul": find_match kuyruğu (supabase/migrations/014_matchmaking_hardening.sql). Eşleşince sunucu odayı kurar; oyun oda
  * kodlu oyunla aynıdır (aynı oturum ve kanal), yalnızca kod paylaşılmaz.
  * Modlar: iki düello modu, "Yakın Olan Kazanır" (oda modu 'yakin', oyun ekranı src/components/OnlineQuiz.tsx) ve
  * Futbol X-O-X (oda modu 'xox', oyun ekranı src/components/XoxOnline.tsx) ve Saatli Bomba (oda modu 'bomba',
@@ -21,7 +21,7 @@ import { OnlineDuelSession, normalizeRoomCode, PROTOCOL, RECONNECT_MS, ROOM_CODE
 import { OnlineQuizSession, quizBankVersion } from '../lib/quiz/online';
 import { QUIZ_DEFAULT_ROUNDS, QUIZ_GUESS_MS, QUIZ_ROUND_OPTIONS } from '../lib/quiz/engine';
 import { DEFAULT_QUESTIONS } from '../data/questions';
-import { cancelMatch, createRoom, findMatch, joinRoom, leaveRoom, openTransport, ROOM_ERROR_TEXT, RoomError, type RoomInfo } from '../lib/duel/room';
+import { cancelMatch, createRoom, findMatch, isRoomClosed, isTransient, joinRoom, leaveRoom, openTransport, ROOM_ERROR_TEXT, RoomError, type RoomInfo } from '../lib/duel/room';
 import { POOL_INFO } from '../data/players/pool';
 import { ALL_TEAMS } from '../data/leagues';
 import { NATIONS } from '../data/nations';
@@ -58,6 +58,12 @@ export const MATCH_POLL_MS = 2000;
 export const MATCH_GIVE_UP_MS = 3 * 60_000;
 /** Eşleşilen rakip bu sürede odaya bağlanmazsa yeniden aranır */
 export const MATCH_CONNECT_MS = 20_000;
+/** Eşleşilen rakip vazgeçtiyse (oda kapandıysa) erken anlamak için bakma aralığı */
+const MATCH_CHECK_MS = 3000;
+/** Üst üste bu kadar geçici hatada arama durur (tek bir bağlantı kesintisi aramayı bitirmez) */
+const MATCH_MAX_ERRORS = 5;
+/** Üst üste bu kadar eşleşmede bağlantı kurulamazsa arama durur */
+const MATCH_MAX_FAILS = 3;
 /** Eşleştirme anahtarı: yalnızca aynı mod + aynı veri/soru sürümü + aynı protokoldeki oyuncular eşleşir */
 const matchVersion = (m: RoomMode) => (isQuiz(m) ? `q:${QUIZ_VERSION}` : m === 'xox' ? XOX_VERSION : m === 'bomba' ? BOMBA_VERSION : `d:${DATA_VERSION}`) + `:p${PROTOCOL}`;
 
@@ -132,11 +138,18 @@ export function OnlineDuel({ mode, joinCode, autoFind, onActiveChange, onHome, o
   useEffect(() => { onActiveChange(!!session && !net?.ended, !!net?.live); }, [session, net?.ended, net?.live, onActiveChange]);
   useEffect(() => () => { onActiveChange(false, false); }, [onActiveChange]);
 
+  /** Son çıkış isteği (oda / kuyruk): yeni arama bunun bitmesini bekler, geç gelen çıkış yeni eşleşmeyi bozmaz */
+  const exiting = useRef<Promise<void>>(Promise.resolve());
+  const mounted = useRef(true);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
+  /** Üst üste bağlantı kurulamayan eşleşme sayısı */
+  const connectFails = useRef(0);
+
   // Bileşenden çıkılırsa (ana ekrana dönüş, "Oyundan çık") odadan da çıkılır
   useEffect(() => {
     if (phase.k !== 'room') return;
     const { session: s, info } = phase;
-    return () => { s.leave(); void leaveRoom(info.code); setRoomInUrl(null); };
+    return () => { s.leave(); exiting.current = leaveRoom(info.code); setRoomInUrl(null); };
   }, [phase]);
 
   const enter = useCallback(async (how: { create: RoomMode } | { join: string } | { matched: RoomInfo }) => {
@@ -144,11 +157,14 @@ export function OnlineDuel({ mode, joinCode, autoFind, onActiveChange, onHome, o
     setError('');
     setNotice('');
     setPhase({ k: 'busy', msg: 'create' in how ? 'Oda kuruluyor…' : 'matched' in how ? 'Rakip bulundu, maça bağlanılıyor…' : 'Odaya giriliyor…' });
+    let info: RoomInfo | null = 'matched' in how ? how.matched : null;
     try {
       // Futbolcu havuzu ilk kez açılırken arayüz donmasın diye bir kare bekle
       await new Promise((r) => setTimeout(r, 30));
-      const info = 'create' in how ? await createRoom(how.create) : 'matched' in how ? how.matched : await joinRoom(how.join);
+      info ??= 'create' in how ? await createRoom(how.create) : await joinRoom((how as { join: string }).join);
       const transport = await openTransport(info.code, auth.user.id);
+      // Bağlanırken ekrandan çıkıldıysa odada sahipsiz bir oturum kalmasın
+      if (!mounted.current) { transport.close(); void leaveRoom(info.code); return; }
       const base = { role: info.role, code: info.code, selfName: auth.user.name, selfAvatar: auth.profile?.avatar ?? null, selfTeam: auth.profile?.team ?? null, selfLook: economy.look, transport };
       // Rastgele eşleşmede soru sayısını / X-O-X ayarlarını kimse seçmez: varsayılanlar kullanılır
       const session: RoomSession = info.mode === 'yakin'
@@ -162,6 +178,8 @@ export function OnlineDuel({ mode, joinCode, autoFind, onActiveChange, onHome, o
       setPhase({ k: 'room', info, session });
     } catch (e) {
       console.warn('[online düello]', e);
+      // Eşleşme kurulmuştu ama odaya girilemedi: oda kapanır, rakip boşuna beklemez
+      if (info?.matched) exiting.current = leaveRoom(info.code);
       setError(e instanceof RoomError ? ROOM_ERROR_TEXT[e.reason] : ROOM_ERROR_TEXT.unavailable);
       setPhase({ k: 'menu' });
       if ('join' in how) setRoomInUrl(null);
@@ -186,18 +204,20 @@ export function OnlineDuel({ mode, joinCode, autoFind, onActiveChange, onHome, o
   useEffect(() => {
     if (!searching) return;
     let stop = false;
+    let errors = 0;
     let timer: ReturnType<typeof setTimeout> | null = null;
     const poll = async () => {
       if (stop) return;
       if (Date.now() - searching.since > MATCH_GIVE_UP_MS) {
         stop = true;
-        void cancelMatch();
+        exiting.current = cancelMatch();
         setNotice('Şu an bu modda rakip bulunamadı. Biraz sonra tekrar dene ya da bir oda kurup kodu arkadaşına gönder.');
         setPhase({ k: 'menu' });
         return;
       }
       try {
         const info = await findMatch(searching.mode, matchVersion(searching.mode));
+        errors = 0;
         if (info) {
           // Bu arada vazgeçildiyse kurulan oda kapatılır (rakip yeniden aramaya döner)
           if (stop) { void leaveRoom(info.code); return; }
@@ -209,21 +229,23 @@ export function OnlineDuel({ mode, joinCode, autoFind, onActiveChange, onHome, o
       } catch (e) {
         if (stop) return;
         console.warn('[rakip bul]', e);
+        if (isTransient(e) && ++errors < MATCH_MAX_ERRORS) { timer = setTimeout(poll, MATCH_POLL_MS); return; }
         stop = true;
+        exiting.current = cancelMatch();
         setError(e instanceof RoomError ? ROOM_ERROR_TEXT[e.reason] : ROOM_ERROR_TEXT.unavailable);
         setPhase({ k: 'menu' });
         return;
       }
       if (!stop) timer = setTimeout(poll, MATCH_POLL_MS);
     };
-    void poll();
+    void Promise.race([exiting.current, new Promise((r) => setTimeout(r, 3000))]).then(poll);
     return () => {
       if (timer) clearTimeout(timer);
-      if (!stop) { stop = true; void cancelMatch(); }
+      if (!stop) { stop = true; exiting.current = cancelMatch(); }
     };
   }, [searching]);
 
-  const search = (m: RoomMode) => { setError(''); setNotice(''); setPhase({ k: 'search', mode: m, since: Date.now() }); };
+  const search = (m: RoomMode) => { connectFails.current = 0; setError(''); setNotice(''); setPhase({ k: 'search', mode: m, since: Date.now() }); };
   const autoFound = useRef(false);
   useEffect(() => {
     if (!autoFind || autoFound.current || !auth.user || joinCode) return;
@@ -234,14 +256,28 @@ export function OnlineDuel({ mode, joinCode, autoFind, onActiveChange, onHome, o
 
   // Eşleşilen rakip odaya hiç bağlanmazsa (sekmesini kapattı, vazgeçti) aramaya geri dön
   const matchedWaiting = phase.k === 'room' && phase.info.matched && !started ? phase.info : null;
+  const opponentQuit = net?.ended === 'opponent-quit';
+  useEffect(() => { if (started) connectFails.current = 0; }, [started]);
   useEffect(() => {
     if (!matchedWaiting) return;
-    const t = setTimeout(() => {
+    let done = false;
+    const again = (msg: string) => {
+      if (done) return;
+      done = true;
       setPhase({ k: 'search', mode: matchedWaiting.mode, since: Date.now() });
-      setNotice('Rakip maça bağlanamadı. Yeni rakip aranıyor…');
+      setNotice(msg);
+    };
+    if (opponentQuit) { again('Rakip vazgeçti. Yeni rakip aranıyor…'); return; }
+    // Rakip vazgeçtiyse oda kapanmıştır: sürenin dolmasını bekleme
+    const check = setInterval(() => { void isRoomClosed(matchedWaiting.code).then((c) => { if (c) again('Rakip vazgeçti. Yeni rakip aranıyor…'); }); }, MATCH_CHECK_MS);
+    const t = setTimeout(() => {
+      if (++connectFails.current < MATCH_MAX_FAILS) { again('Rakip maça bağlanamadı. Yeni rakip aranıyor…'); return; }
+      done = true;
+      setPhase({ k: 'menu' });
+      setError('Maça bağlanılamadı. İnternet bağlantını kontrol edip tekrar dene.');
     }, MATCH_CONNECT_MS);
-    return () => clearTimeout(t);
-  }, [matchedWaiting]);
+    return () => { done = true; clearInterval(check); clearTimeout(t); };
+  }, [matchedWaiting, opponentQuit]);
 
   const leave = () => { setPhase({ k: 'menu' }); };
   const goHome = () => { setPhase({ k: 'menu' }); onHome(); };
