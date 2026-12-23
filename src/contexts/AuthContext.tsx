@@ -134,8 +134,11 @@ export function authErrorText(e: { code?: string; message?: string; status?: num
   if (code === 'email_address_invalid' || msg.includes('invalid format') || (msg.includes('email address') && msg.includes('invalid'))) return 'Geçerli bir e-posta adresi gir.';
   if (code === 'over_email_send_rate_limit' || code === 'over_request_rate_limit' || e?.status === 429) return 'Çok fazla deneme yapıldı. Biraz bekleyip tekrar dene.';
   if (code === 'signup_disabled' || code === 'email_provider_disabled') return 'E-posta ile kayıt şu an kapalı.';
+  if (msg.includes('sending') && msg.includes('email')) return 'Doğrulama e-postası gönderilemedi (e-posta sunucusu hatası). Biraz sonra tekrar dene.';
   if (code === 'session_not_found' || code === 'session_expired' || msg.includes('auth session missing')) return 'Bağlantının süresi dolmuş. Şifre sıfırlama bağlantısını yeniden iste.';
-  return 'Bir sorun oluştu. Bağlantını kontrol edip tekrar dene.';
+  // Tanınmayan hata: sorunun kaynağı anlaşılsın diye sunucunun döndürdüğü metni de göster
+  const detail = [e?.status, code, e?.message].filter(Boolean).join(' · ');
+  return detail ? `Bir sorun oluştu (${detail.slice(0, 160)}).` : 'Bir sorun oluştu. Bağlantını kontrol edip tekrar dene.';
 }
 
 /** Google dönüşünden sonra adres çubuğunda kalan ?code=… / #access_token=… parçalarını temizler. */
@@ -291,11 +294,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!sb) return offResult();
     try {
       const { data, error: e } = await sb.auth.signInWithPassword({ email: email.trim(), password });
-      if (e) return { ok: false, message: authErrorText(e) };
+      if (e) { console.warn('[auth]', e.status, e.code, e.message); return { ok: false, message: authErrorText(e) }; }
       setUser(toAuthUser(data.user));
       setDialog(null);
       return { ok: true, message: '' };
-    } catch { return { ok: false, message: authErrorText(null) }; }
+    } catch (x) { console.warn('[auth]', x); return { ok: false, message: authErrorText(null) }; }
   }, []);
 
   const signUpWithEmail = useCallback(async (email: string, password: string, name: string): Promise<AuthResult> => {
@@ -309,7 +312,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // handle_new_user tetikleyicisi profil adını full_name / name alanından alır
         options: { data: { full_name: display, name: display, nickname: display, kvkk_ack: KVKK_VERSION, terms_ack: TERMS_VERSION }, emailRedirectTo: returnUrl() },
       });
-      if (e) return { ok: false, message: authErrorText(e) };
+      if (e) { console.warn('[auth]', e.status, e.code, e.message); return { ok: false, message: authErrorText(e) }; }
       // E-posta doğrulaması açıkken var olan bir adresle kayıt, kimliksiz sahte kullanıcı döndürür
       if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
         return { ok: false, message: authErrorText({ code: 'user_already_exists' }) };
@@ -320,7 +323,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return { ok: true, message: '' };
       }
       return { ok: true, message: `Doğrulama bağlantısını ${email.trim()} adresine gönderdik. Bağlantıya tıklayınca hesabın açılır ve giriş yapmış olursun.` };
-    } catch { return { ok: false, message: authErrorText(null) }; }
+    } catch (x) { console.warn('[auth]', x); return { ok: false, message: authErrorText(null) }; }
   }, []);
 
   const sendPasswordReset = useCallback(async (email: string): Promise<AuthResult> => {
@@ -328,9 +331,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!sb) return offResult();
     try {
       const { error: e } = await sb.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${returnUrl()}?${RECOVERY_PARAM}=yeni` });
-      if (e) return { ok: false, message: authErrorText(e) };
+      if (e) { console.warn('[auth]', e.status, e.code, e.message); return { ok: false, message: authErrorText(e) }; }
       return { ok: true, message: `Bu adrese kayıtlı bir hesap varsa, şifre sıfırlama bağlantısını ${email.trim()} adresine gönderdik. Bağlantıyı bu cihazda ve bu tarayıcıda aç.` };
-    } catch { return { ok: false, message: authErrorText(null) }; }
+    } catch (x) { console.warn('[auth]', x); return { ok: false, message: authErrorText(null) }; }
   }, []);
 
   const updatePassword = useCallback(async (password: string): Promise<AuthResult> => {
@@ -338,10 +341,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!sb) return offResult();
     try {
       const { data, error: e } = await sb.auth.updateUser({ password });
-      if (e) return { ok: false, message: authErrorText(e) };
+      if (e) { console.warn('[auth]', e.status, e.code, e.message); return { ok: false, message: authErrorText(e) }; }
       setUser(toAuthUser(data.user));
       return { ok: true, message: 'Şifren güncellendi. Artık yeni şifrenle giriş yapabilirsin.' };
-    } catch { return { ok: false, message: authErrorText(null) }; }
+    } catch (x) { console.warn('[auth]', x); return { ok: false, message: authErrorText(null) }; }
   }, []);
 
   const openProfile = useCallback(() => setProfileDialog('edit'), []);
